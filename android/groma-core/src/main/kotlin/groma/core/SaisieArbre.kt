@@ -10,6 +10,10 @@ object SaisieArbre {
     /** Fields added by mission 022: free note (at most [PhotosArbre.NOTE_MAX] characters) and photo paths. */
     val CHAMPS_TERRAIN = listOf("notes", "photos")
 
+    /** Fields added by schema 1.8.0 (mission 136): origin of the stem and coppice identifier. */
+    val CHAMPS_CALIBRATION = listOf("origine", "cepee_id")
+    const val CEPEE_MAX = 40
+
     val STATUTS = listOf("vivant", "mort", "chablis", "coupe")
     val QUALITES = listOf("A", "B", "C", "D")
     const val DBH_MAX_CM = 1000.0
@@ -42,6 +46,8 @@ object SaisieArbre {
             }
             "statut" -> if (v.isEmpty() || v in STATUTS) null else "Statut inconnu : « $v » (${STATUTS.joinToString(", ")})."
             "qualite" -> if (v.isEmpty() || v in QUALITES) null else "Qualité inconnue : « $v » (${QUALITES.joinToString(", ")})."
+            "origine" -> if (v.isEmpty() || v in Calibration.ORIGINES) null else "Origine inconnue : « $v » (${Calibration.ORIGINES.joinToString(", ")})."
+            "cepee_id" -> if (v.length <= CEPEE_MAX) null else "Identifiant de cépée trop long : au plus $CEPEE_MAX caractères."
             "notes" -> PhotosArbre.controlerNote(valeur)
             "photos" -> PhotosArbre.controlerPhotos(valeur)
             else -> "Champ non saisissable dans Groma : « $champ »."
