@@ -1,6 +1,6 @@
 {
   "nom": "inventaire_video",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "crs": 2154,
   "description": "Schéma du GeoPackage inventaire_video.gpkg produit par nemeton (sous-onglet Terrain > Inventaire vidéo) et complété sur le terrain par QField (saisie) et Groma (détections). Source unique : Python (groma), Kotlin (application Groma) et brief nemeton.",
   "domaines": {
@@ -16,7 +16,11 @@
     "h_source": ["mnh", "mesuree", "aucune"],
     "dbh_source": ["estime", "mesure"],
     "etat_detection": ["provisoire", "definitif", "a_completer", "a_verifier", "faux_positif"],
-    "methode": ["embarque", "classique", "ia", "terrain"]
+    "methode": ["embarque", "classique", "ia", "terrain"],
+    "objet_placette": ["inventaire", "calibration_lidar"],
+    "coupe_recente": ["non", "oui", "inconnu"],
+    "origine_tige": ["franc_pied", "rejet", "inconnue"],
+    "sous_placette": ["perches"]
   },
   "couches": [
     {
@@ -47,7 +51,19 @@
         {"nom": "unite_azimut", "type": "TEXT", "domaine": "unite_azimut", "defaut": "deg", "origine": "groma"},
         {"nom": "declinaison_deg", "type": "REAL", "min": -30, "max": 30, "origine": "groma", "remarque": "Déclinaison magnétique, positive vers l'est : az_geo = az_mag + declinaison_deg."},
         {"nom": "convergence_deg", "type": "REAL", "cache": true, "lecture_seule": true, "origine": "groma", "remarque": "Convergence des méridiens Lambert-93 au point prévu, gamma = n * (lon - 3°) : az_geo = az_grille + convergence_deg. Calculée à la création."},
-        {"nom": "etat_traitement", "type": "TEXT", "domaine": "etat_traitement", "defaut": "a_faire", "origine": "groma"}
+        {"nom": "etat_traitement", "type": "TEXT", "domaine": "etat_traitement", "defaut": "a_faire", "origine": "groma"},
+        {"nom": "objet", "type": "TEXT", "domaine": "objet_placette", "defaut": "inventaire", "origine": "groma", "remarque": "Schéma 1.8.0. calibration_lidar : placette relevée pour calibrer le LiDAR HD (typopeuplement, ADR 0010) ; elle ne se clôt que si le contrôle de Groma ne trouve rien à compléter (centre au fix RTK, origine de chaque tige, quatre couverts, diamètre au compas sur le sous-échantillon). Vide = inventaire."},
+        {"nom": "couvert_strate_1", "type": "INTEGER", "min": 0, "max": 10, "origine": "groma", "remarque": "Schéma 1.8.0. Couvert de la strate 1 (la plus basse), en dixièmes entiers de 0 à 10. Les strates sont les quarts de la hauteur potentielle (GSM, ADR 0008). Vide = non donné (jamais 0 par défaut)."},
+        {"nom": "couvert_strate_2", "type": "INTEGER", "min": 0, "max": 10, "origine": "groma", "remarque": "Schéma 1.8.0. Couvert de la strate 2, en dixièmes (0 à 10)."},
+        {"nom": "couvert_strate_3", "type": "INTEGER", "min": 0, "max": 10, "origine": "groma", "remarque": "Schéma 1.8.0. Couvert de la strate 3, en dixièmes (0 à 10)."},
+        {"nom": "couvert_strate_4", "type": "INTEGER", "min": 0, "max": 10, "origine": "groma", "remarque": "Schéma 1.8.0. Couvert de la strate 4 (la plus haute), en dixièmes (0 à 10)."},
+        {"nom": "h_pot_m", "type": "REAL", "min": 0, "max": 80, "lecture_seule": true, "origine": "typopeuplement", "remarque": "Schéma 1.8.0. Hauteur potentielle (m) au pixel du centre, fournie par typopeuplement ; sert à afficher les bornes des strates (quarts de h_pot_m). Peut rester vide."},
+        {"nom": "strate_bornes_m", "type": "TEXT", "origine": "groma", "remarque": "Schéma 1.8.0. Bornes des strates données à la main quand h_pot_m est vide, texte « a;b;c » en mètres (trois bornes croissantes)."},
+        {"nom": "perches_relevees", "type": "INTEGER", "min": 0, "max": 1, "origine": "groma", "remarque": "Schéma 1.8.0. Booléen : 1 si la sous-placette des perches a été relevée, 0 ou vide sinon. Les perches sont des lignes de arbres marquées sous_placette = 'perches'."},
+        {"nom": "rayon_perches_m", "type": "REAL", "min": 0, "max": 50, "origine": "groma", "remarque": "Schéma 1.8.0. Rayon (m) de la sous-placette des perches (6 par exemple). Obligatoire si perches_relevees = 1."},
+        {"nom": "seuil_perches_cm", "type": "REAL", "min": 0, "max": 100, "origine": "groma", "remarque": "Schéma 1.8.0. Diamètre minimal (cm) des perches (2,5 par exemple). Obligatoire si perches_relevees = 1."},
+        {"nom": "coupe_recente", "type": "TEXT", "domaine": "coupe_recente", "origine": "groma", "remarque": "Schéma 1.8.0. Coupe constatée sur le terrain depuis le vol LiDAR HD. Saisie par l'opérateur ; nemeton ou typopeuplement la recoupe avec le MNH. Vide = inconnu. oui : placette exclue de la calibration (ADR 0010)."},
+        {"nom": "cloturee_le", "type": "DATETIME", "origine": "groma", "remarque": "Schéma 1.8.0. Date de clôture d'une placette calibration_lidar, posée par Groma seulement quand le contrôle ne trouve rien à compléter. Vide tant que la placette n'est pas close."}
       ]
     },
     {
@@ -109,7 +125,10 @@
         {"nom": "dbh_source", "type": "TEXT", "domaine": "dbh_source", "defaut": "estime", "lecture_seule": true, "origine": "groma", "remarque": "estime : diamètre de la vidéo (suit la détection) ; mesure : diamètre au compas saisi dans Groma (lecture seule dans QField), jamais écrasé par une détection ni par le rapprochement définitif. Absente des GeoPackages préparés avant le schéma 1.4.0 (Groma l'ajoute à la première saisie)."},
         {"nom": "houppier_id", "type": "INTEGER", "lecture_seule": true, "origine": "groma"},
         {"nom": "etat_detection", "type": "TEXT", "domaine": "etat_detection", "origine": "groma"},
-        {"nom": "methode", "type": "TEXT", "domaine": "methode", "lecture_seule": true, "origine": "groma", "remarque": "terrain : arbre oublié par la vidéo, ajouté à la main dans Groma (GeoPackage.ajouterArbre, schéma 1.5.0) ; les autres valeurs viennent de la détection."}
+        {"nom": "methode", "type": "TEXT", "domaine": "methode", "lecture_seule": true, "origine": "groma", "remarque": "terrain : arbre oublié par la vidéo, ajouté à la main dans Groma (GeoPackage.ajouterArbre, schéma 1.5.0) ; les autres valeurs viennent de la détection."},
+        {"nom": "origine", "type": "TEXT", "domaine": "origine_tige", "defaut": "inconnue", "origine": "groma", "remarque": "Schéma 1.8.0. Origine de la tige, donnée par l'opérateur en un geste (franc_pied ou rejet) ; la vidéo ne la décide pas et rien n'est inventé. Vide ou inconnue = pas donnée. Les déclencheurs de detections ne l'écrivent jamais."},
+        {"nom": "cepee_id", "type": "TEXT", "origine": "groma", "remarque": "Schéma 1.8.0. Identifiant de cépée : les tiges d'une même cépée portent le même texte ; vide pour un franc-pied."},
+        {"nom": "sous_placette", "type": "TEXT", "domaine": "sous_placette", "origine": "groma", "remarque": "Schéma 1.8.0. perches : tige de la sous-placette des perches (sous le seuil de précomptage, rayon_perches_m, seuil_perches_cm). Vide : arbre de l'inventaire. Les perches ne sont pas numérotées par la numérotation de l'inventaire."}
       ]
     },
     {

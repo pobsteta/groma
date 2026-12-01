@@ -1,0 +1,297 @@
+{
+ "README": "Résultats écrits à la main (mission 136). Limite : diamètre vidéo dans [seuil ; seuil + 3 cm] ou distance >= rayon - 0,5 m. Sous-échantillon : limites + rangs 1, 6, 11... de l'ordre de numérotation (numérique d'abord, texte ensuite) parmi les arbres sans faux positif, sans « à vérifier », sans perche.",
+ "cas": [
+  {
+   "nom": "douze_arbres_et_exclus",
+   "seuil_diam_cm": 7.5,
+   "rayon_m": 15.0,
+   "arbres": [
+    {
+     "uuid": "u1",
+     "tree_id": "1",
+     "dbh_cm": 30,
+     "distance_m": 5
+    },
+    {
+     "uuid": "u2",
+     "tree_id": "2",
+     "dbh_cm": 20,
+     "distance_m": 6
+    },
+    {
+     "uuid": "u3",
+     "tree_id": "3",
+     "dbh_cm": 9.0,
+     "distance_m": 7
+    },
+    {
+     "uuid": "u4",
+     "tree_id": "4",
+     "dbh_cm": 25,
+     "distance_m": 14.6
+    },
+    {
+     "uuid": "u5",
+     "tree_id": "5",
+     "dbh_cm": 40,
+     "distance_m": 3
+    },
+    {
+     "uuid": "u6",
+     "tree_id": "6",
+     "dbh_cm": 12,
+     "distance_m": 8
+    },
+    {
+     "uuid": "u7",
+     "tree_id": "7",
+     "dbh_cm": 10.5,
+     "distance_m": 9
+    },
+    {
+     "uuid": "u8",
+     "tree_id": "8",
+     "dbh_cm": 33,
+     "distance_m": 14.4
+    },
+    {
+     "uuid": "u9",
+     "tree_id": "9",
+     "dbh_cm": 10.6,
+     "distance_m": 10
+    },
+    {
+     "uuid": "u10",
+     "tree_id": "10",
+     "dbh_cm": 22,
+     "distance_m": 2
+    },
+    {
+     "uuid": "u11",
+     "tree_id": "11",
+     "dbh_cm": 18,
+     "distance_m": 10
+    },
+    {
+     "uuid": "u12",
+     "tree_id": "12",
+     "dbh_cm": 15,
+     "distance_m": 14.5
+    },
+    {
+     "uuid": "ua1",
+     "tree_id": "A1",
+     "dbh_cm": 20,
+     "distance_m": 4
+    },
+    {
+     "uuid": "uf",
+     "tree_id": "F1",
+     "dbh_cm": 50,
+     "distance_m": 3,
+     "etat_detection": "faux_positif"
+    },
+    {
+     "uuid": "uv",
+     "tree_id": "V1",
+     "dbh_cm": 15,
+     "distance_m": 3,
+     "etat_detection": "a_verifier"
+    },
+    {
+     "uuid": "up",
+     "tree_id": "p1",
+     "dbh_cm": 3.0,
+     "distance_m": 2,
+     "sous_placette": "perches"
+    }
+   ],
+   "limites": [
+    "u3",
+    "u4",
+    "u7",
+    "u12"
+   ],
+   "sous_echantillon": [
+    "u1",
+    "u3",
+    "u4",
+    "u6",
+    "u7",
+    "u11",
+    "u12"
+   ]
+  },
+  {
+   "nom": "six_arbres_pas_multiple_de_cinq",
+   "seuil_diam_cm": 7.5,
+   "rayon_m": 15.0,
+   "arbres": [
+    {
+     "uuid": "s1",
+     "tree_id": "1",
+     "dbh_cm": 20,
+     "distance_m": 5
+    },
+    {
+     "uuid": "s2",
+     "tree_id": "2",
+     "dbh_cm": 20,
+     "distance_m": 5
+    },
+    {
+     "uuid": "s3",
+     "tree_id": "3",
+     "dbh_cm": 20,
+     "distance_m": 5
+    },
+    {
+     "uuid": "s4",
+     "tree_id": "4",
+     "dbh_cm": 20,
+     "distance_m": 5
+    },
+    {
+     "uuid": "s5",
+     "tree_id": "5",
+     "dbh_cm": 20,
+     "distance_m": 5
+    },
+    {
+     "uuid": "s6",
+     "tree_id": "6",
+     "dbh_cm": 20,
+     "distance_m": 5
+    }
+   ],
+   "limites": [],
+   "sous_echantillon": [
+    "s1",
+    "s6"
+   ]
+  },
+  {
+   "nom": "cinq_arbres",
+   "seuil_diam_cm": 7.5,
+   "rayon_m": 15.0,
+   "arbres": [
+    {
+     "uuid": "c1",
+     "tree_id": "1",
+     "dbh_cm": 20,
+     "distance_m": 5
+    },
+    {
+     "uuid": "c2",
+     "tree_id": "2",
+     "dbh_cm": 20,
+     "distance_m": 5
+    },
+    {
+     "uuid": "c3",
+     "tree_id": "3",
+     "dbh_cm": 20,
+     "distance_m": 5
+    },
+    {
+     "uuid": "c4",
+     "tree_id": "4",
+     "dbh_cm": 20,
+     "distance_m": 5
+    },
+    {
+     "uuid": "c5",
+     "tree_id": "5",
+     "dbh_cm": 20,
+     "distance_m": 5
+    }
+   ],
+   "limites": [],
+   "sous_echantillon": [
+    "c1"
+   ]
+  },
+  {
+   "nom": "vide",
+   "seuil_diam_cm": 7.5,
+   "rayon_m": 15.0,
+   "arbres": [],
+   "limites": [],
+   "sous_echantillon": []
+  },
+  {
+   "nom": "estime_prime_sur_compas",
+   "seuil_diam_cm": 7.5,
+   "rayon_m": 15.0,
+   "arbres": [
+    {
+     "uuid": "e1",
+     "tree_id": "1",
+     "dbh_cm": 30,
+     "distance_m": 5
+    },
+    {
+     "uuid": "e2",
+     "tree_id": "2",
+     "dbh_cm": 25.0,
+     "distance_m": 5,
+     "dbh_estime_cm": 9.0,
+     "dbh_source": "mesure"
+    }
+   ],
+   "limites": [
+    "e2"
+   ],
+   "sous_echantillon": [
+    "e1",
+    "e2"
+   ]
+  },
+  {
+   "nom": "rayon_et_seuil_de_la_placette",
+   "seuil_diam_cm": 10.0,
+   "rayon_m": 20.0,
+   "arbres": [
+    {
+     "uuid": "r1",
+     "tree_id": "1",
+     "dbh_cm": 30,
+     "distance_m": 5
+    },
+    {
+     "uuid": "r2",
+     "tree_id": "2",
+     "dbh_cm": 12.9,
+     "distance_m": 5
+    },
+    {
+     "uuid": "r3",
+     "tree_id": "3",
+     "dbh_cm": 13.1,
+     "distance_m": 5
+    },
+    {
+     "uuid": "r4",
+     "tree_id": "4",
+     "dbh_cm": 25,
+     "distance_m": 19.5
+    },
+    {
+     "uuid": "r5",
+     "tree_id": "5",
+     "dbh_cm": 25,
+     "distance_m": 19.4
+    }
+   ],
+   "limites": [
+    "r2",
+    "r4"
+   ],
+   "sous_echantillon": [
+    "r1",
+    "r2",
+    "r4"
+   ]
+  }
+ ]
+}
