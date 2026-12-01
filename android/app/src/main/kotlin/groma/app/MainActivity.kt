@@ -35,6 +35,7 @@ import groma.app.gnss.SourcePosition
 import groma.app.ui.EcranCarte
 import groma.app.ui.EcranPlacette
 import groma.core.ArbrePlacette
+import groma.core.EtatCalibration
 import groma.core.FilmCapture
 import groma.core.CiblePlacee
 import groma.core.ParametresPlacette
@@ -160,7 +161,7 @@ class MainActivity : AppCompatActivity() {
                                     try {
                                         val p = ouvert.parametres(plot)
                                         val c = ouvert.centrePourCibles(plot)
-                                        EtatCibles(p, c.mesure, ouvert.ciblesPlacees(plot, p.uniteAzimut), Pair(c.x, c.y), ouvert.arbres(plot), c.qualite, c.precisionM, c.reception, c.dateMesure, c.ecartM, c.prevu)
+                                        EtatCibles(p, c.mesure, ouvert.ciblesPlacees(plot, p.uniteAzimut), Pair(c.x, c.y), ouvert.arbres(plot), c.qualite, c.precisionM, c.reception, c.dateMesure, c.ecartM, c.prevu, runCatching { ouvert.etatCalibration(plot) }.getOrNull())
                                     } catch (e: Exception) { null }
                                 } ?: if (centreVersion > 0) value else null
                             }
@@ -195,6 +196,16 @@ class MainActivity : AppCompatActivity() {
                                     },
                                     onSupprimerArbre = { uuid ->
                                         withContext(Dispatchers.IO) { ouvert.supprimerArbreAjoute(uuid); EnvoiTerrainWorker.apresEnregistrement(this@MainActivity, ouvert, plot); ouvert.arbres(plot) }
+                                            .also { ServicePartageQfield.demarrer(this@MainActivity) }
+                                    },
+                                    calibrationInitiale = e.calibration,
+                                    onEtatCalibration = { withContext(Dispatchers.IO) { ouvert.etatCalibration(plot) } },
+                                    onModifierPlacette = { champ, valeur ->
+                                        withContext(Dispatchers.IO) { ouvert.modifierPlacette(plot, mapOf(champ to valeur)); EnvoiTerrainWorker.apresEnregistrement(this@MainActivity, ouvert, plot); ouvert.etatCalibration(plot) }
+                                            .also { ServicePartageQfield.demarrer(this@MainActivity) }
+                                    },
+                                    onClorePlacette = {
+                                        withContext(Dispatchers.IO) { ouvert.clorePlacette(plot); EnvoiTerrainWorker.apresEnregistrement(this@MainActivity, ouvert, plot); ouvert.etatCalibration(plot) }
                                             .also { ServicePartageQfield.demarrer(this@MainActivity) }
                                     },
                                     onPlacer = { id, az, d, dbh, source ->
@@ -441,6 +452,8 @@ private class EtatCibles(
     val centreQualite: String? = null, val centrePrecisionM: Double? = null,
     val centreReception: String? = null, val centreDate: String? = null,
     val centreEcartM: Double? = null, val centrePrevu: Position? = null,
+    /** Schema 1.8.0 (mission 136); null when the project cannot say. */
+    val calibration: EtatCalibration? = null,
 )
 
 object Preferences {

@@ -5,6 +5,8 @@ import android.util.Log
 import groma.core.ArbrePlacette
 import groma.core.Azimut
 import groma.core.CentreMesure
+import groma.core.ControleCalibration
+import groma.core.EtatCalibration
 import groma.core.resumeReception
 import groma.core.CiblePlacee
 import groma.core.PlacementCible
@@ -143,6 +145,17 @@ class Projet(val dossier: File) {
     fun modifierArbre(uuid: String, saisie: Map<String, String?>) {
         ouvrir().use { GeoPackage.modifierArbre(SqliteAndroid(it), uuid, saisie) }
     }
+
+    /** Schema 1.8.0 (mission 136): what the plot screen shows of a LiDAR calibration plot. */
+    fun etatCalibration(plotId: String): EtatCalibration = ouvrir().use { GeoPackage.etatCalibration(SqliteAndroid(it), plotId) }
+
+    /** Covers, recent cut... typed for the plot ([GeoPackage.modifierPlacette]); throws IllegalArgumentException on a refused value. */
+    fun modifierPlacette(plotId: String, saisie: Map<String, String?>) {
+        ouvrir().use { GeoPackage.modifierPlacette(SqliteAndroid(it), plotId, saisie) }
+    }
+
+    /** Closes the calibration plot ([GeoPackage.clorePlacette]); IllegalStateException lists what is missing. */
+    fun clorePlacette(plotId: String): ControleCalibration = ouvrir().use { GeoPackage.clorePlacette(SqliteAndroid(it), plotId) }
 
     /**
      * Adds a tree forgotten by the video ([GeoPackage.ajouterArbre], mission 023): [azimut] in the plot's unit,

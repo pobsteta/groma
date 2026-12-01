@@ -163,4 +163,17 @@ class CalibrationGeoPackageTest {
         assertEquals(0, r.n); assertEquals(1, r.sansVideo)
         assertTrue(GeoPackage.arbresCalibration(db, P).any { it.uuid == u })
     }
+
+    @Test
+    fun etatCalibrationLuEnUnCoup() = exemple { db ->
+        assertFalse(GeoPackage.etatCalibration(db, P).applicable)
+        GeoPackage.modifierPlacette(db, P, mapOf("objet" to "calibration_lidar", "couvert_strate_2" to "7", "coupe_recente" to "non"))
+        val e = GeoPackage.etatCalibration(db, P)
+        assertTrue(e.applicable)
+        assertEquals(listOf(null, 7, null, null), e.couverts)
+        assertEquals("non", e.coupeRecente); assertNull(e.clotureeLe)
+        assertFalse(e.controle.complet)
+        assertEquals(0, e.rapport.n)
+        assertFailsWith<IllegalArgumentException> { GeoPackage.etatCalibration(db, "P999") }
+    }
 }

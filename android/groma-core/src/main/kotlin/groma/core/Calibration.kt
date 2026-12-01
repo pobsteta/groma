@@ -36,6 +36,16 @@ data class ControleCalibration(
 /** Video minus tape (cm) on the trees measured with the tape that the video also saw. */
 data class RapportDiametres(val n: Int, val biaisCm: Double?, val ecartTypeCm: Double?, val ecartsCm: List<Double>, val sansVideo: Int)
 
+/** What the plot screen shows of a calibration plot: covers (tenths, null = not given), recent cut, closing date, check, report. */
+data class EtatCalibration(
+    val applicable: Boolean,
+    val couverts: List<Int?>,
+    val coupeRecente: String?,
+    val clotureeLe: String?,
+    val controle: ControleCalibration,
+    val rapport: RapportDiametres,
+)
+
 object Calibration {
     /** Wider values of the brief ("seuil + 2 à 3 cm", "moins de 0,5 m du rayon"): to be confirmed by Pascal. */
     const val MARGE_SEUIL_CM = 3.0

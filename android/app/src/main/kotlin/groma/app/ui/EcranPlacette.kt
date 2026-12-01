@@ -53,6 +53,7 @@ import groma.app.C0Enregistre
 import groma.app.Projet
 import groma.app.R
 import groma.core.ArbrePlacette
+import groma.core.EtatCalibration
 import groma.core.CiblePlacee
 import groma.core.CentreMesure
 import groma.core.EtatCentre
@@ -103,6 +104,11 @@ fun EcranPlacette(
     onEnregistrerArbre: suspend (uuid: String, saisie: Map<String, String?>) -> List<ArbrePlacette>,
     onAjouterArbre: suspend (azimut: Double, distanceM: Double, saisie: Map<String, String?>) -> List<ArbrePlacette>,
     onSupprimerArbre: suspend (uuid: String) -> List<ArbrePlacette>,
+    /** Schema 1.8.0 (mission 136): state of a LiDAR calibration plot, null for a project without the columns. */
+    calibrationInitiale: EtatCalibration? = null,
+    onEtatCalibration: suspend () -> EtatCalibration? = { null },
+    onModifierPlacette: suspend (champ: String, valeur: String) -> EtatCalibration? = { _, _ -> null },
+    onClorePlacette: suspend () -> EtatCalibration? = { null },
     onPlacer: suspend (id: String, azimut: Double, distanceM: Double, dbhCm: Double, source: SourceAzimut) -> CiblePlacee,
     onFilmer: () -> Unit,
     /** Mission 036: replay of a recorded film, given only by the smoke build (null: no button). */
@@ -119,6 +125,9 @@ fun EcranPlacette(
     val scope = rememberCoroutineScope()
     var cibles by remember { mutableStateOf(initiales) }
     var arbres by remember { mutableStateOf(arbresInitiaux) }
+    var calibration by remember { mutableStateOf(calibrationInitiale) }
+    // The check counts every tree (origin, tape diameter): re-read it after each tree is written.
+    suspend fun rafraichirCalibration() { if (calibration?.applicable == true) calibration = onEtatCalibration() ?: calibration }
     var fiche by rememberSaveable { mutableStateOf<String?>(null) }
     var ajout by remember { mutableStateOf(false) }
     var creation by remember { mutableStateOf<Pair<Double, Double>?>(null) }
@@ -181,7 +190,7 @@ fun EcranPlacette(
                 FicheArbre(
                     arbre = a,
                     suivant = ArbrePlacette.suivant(arbres, uuid),
-                    onEnregistrer = { saisie -> if (saisie.isNotEmpty()) arbres = onEnregistrerArbre(uuid, saisie) },
+                    onEnregistrer = { saisie -> if (saisie.isNotEmpty()) { arbres = onEnregistrerArbre(uuid, saisie); rafraichirCalibration() } },
                     onOuvrir = { fiche = it.uuid },
                     onFermer = { fiche = null },
                     onSupprimer = if (a.ajoute) ({ arbres = onSupprimerArbre(uuid); fiche = null }) else null,
@@ -244,6 +253,15 @@ fun EcranPlacette(
             // Mission 042: CVAT relief and crowns of the project, read from the folder (null without it: no layer).
             val chargerCouches = remember(dossierProjet, centre) { dossierProjet?.let { d -> { demiM: Double -> Projet(d).couchesPlan(centre, demiM) } } }
             Plan(rayonM, unite, declinaisonDeg, convergenceDeg, cibles, choisie, arbres, centre, fiche, apercu, chargerCouches) { fiche = it.uuid }
+
+            // Mission 136: covers, recent cut, closing check and report of a LiDAR calibration plot.
+            calibration?.takeIf { it.applicable && !ajout }?.let { e ->
+                SectionCalibration(
+                    etat = e,
+                    onModifier = { champ, valeur -> calibration = onModifierPlacette(champ, valeur) ?: calibration },
+                    onClore = { calibration = onClorePlacette() ?: calibration },
+                )
+            }
 
             // Missions 041 and 041b: « Relever C0 » sits left of C1 (same flow as mission 030); in tree-add mode
             // only trees are surveyed, so neither C0 nor the targets are offered.

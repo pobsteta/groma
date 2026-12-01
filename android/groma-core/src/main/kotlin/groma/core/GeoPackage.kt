@@ -437,6 +437,21 @@ object GeoPackage {
         return Calibration.controler(placette, centre?.get("qualite_gnss") as? String, centre != null, arbresCalibration(db, plotId))
     }
 
+    /** Everything the plot screen shows for [plotId], read in one go (tolerates a project prepared before 1.8.0). */
+    fun etatCalibration(db: BaseSqlite, plotId: String): EtatCalibration {
+        val p = db.requete("SELECT * FROM placettes WHERE plot_id = ?", listOf(plotId)).firstOrNull()
+            ?: throw IllegalArgumentException("Placette inconnue : $plotId.")
+        val controle = controlerCalibration(db, plotId)
+        return EtatCalibration(
+            applicable = controle.applicable,
+            couverts = (1..4).map { (p["couvert_strate_$it"] as? Number)?.toInt() },
+            coupeRecente = (p["coupe_recente"] as? String)?.takeIf { it.isNotBlank() },
+            clotureeLe = (p["cloturee_le"] as? String)?.takeIf { it.isNotBlank() },
+            controle = controle,
+            rapport = rapportDiametres(db, plotId),
+        )
+    }
+
     /** Video minus tape diameters of [plotId] (the report asked by the brief, section 3.5). */
     fun rapportDiametres(db: BaseSqlite, plotId: String): RapportDiametres {
         val video = db.requete("SELECT uuid, dbh_cm FROM detections WHERE plot_id = ?", listOf(plotId))
