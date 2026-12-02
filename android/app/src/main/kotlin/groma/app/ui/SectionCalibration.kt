@@ -39,11 +39,11 @@ private fun un(x: Double?) = x?.let { (Math.round(it * 100) / 100.0).toString().
 /** A number of metres or cm typed back in a field: « 6 », « 2,5 ». */
 private fun champ(x: Double?) = x?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString().replace('.', ',') }.orEmpty()
 
-private fun metres(x: Double) = champ(Math.round(x * 100) / 100.0)
+private fun metresBorne(x: Double) = champ(Math.round(x * 100) / 100.0)
 
 private fun intervalle(i: IntervalleStrate, ctx: android.content.Context) =
-    if (i.hautM != null) ctx.getString(R.string.calib_strate_borne, metres(i.basM), metres(i.hautM!!))
-    else ctx.getString(R.string.calib_strate_borne_ouverte, metres(i.basM))
+    if (i.hautM != null) ctx.getString(R.string.calib_strate_borne, metresBorne(i.basM), metresBorne(i.hautM!!))
+    else ctx.getString(R.string.calib_strate_borne_ouverte, metresBorne(i.basM))
 
 /**
  * LiDAR calibration plot (schema 1.8.0, mission 136): cover of the four strata in tenths (a stepper per
@@ -138,7 +138,7 @@ fun SectionCalibration(
                 onClick = { ecrire("strate_bornes_m", bornes.trim()) },
             ) { Text(stringResource(R.string.calib_bornes_enregistrer)) }
         } else {
-            Text(stringResource(R.string.calib_bornes_h_pot, metres(courant.hPotM!!)), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.calib_bornes_h_pot, metresBorne(courant.hPotM!!)), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
         Text(stringResource(R.string.calib_perches), style = MaterialTheme.typography.labelLarge)
