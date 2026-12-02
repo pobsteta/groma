@@ -368,7 +368,13 @@ class CaptureActivity : AppCompatActivity(), GLSurfaceView.Renderer {
                     sortie.parentFile!!.mkdirs()
                     val paquet = enregistreur.terminer(manifeste(p), sortie)
                     if (rejeu) getString(R.string.rejeu_paquet, paquet.name)
-                    else { Preferences.planifierEnvoi(this@CaptureActivity, paquet, projet.projetId, plotId); null }
+                    else {
+                        // Decision of Pascal, 2026-12-02: a calibration plot not closed does not leave the phone. The package
+                        // is kept; it goes when the plot is closed (see [Preferences.envoiPaquetEnAttente]).
+                        val refus = try { projet.refusEnvoi(plotId) } catch (e: Exception) { null }
+                        if (refus == null) { Preferences.planifierEnvoi(this@CaptureActivity, paquet, projet.projetId, plotId); null }
+                        else { Preferences.attendreCloture(this@CaptureActivity, projet.projetId, plotId); refus }
+                    }
                 } catch (e: Exception) {
                     getString(R.string.paquet_erreur, e.message ?: e.javaClass.simpleName)
                 }

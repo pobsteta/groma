@@ -22,6 +22,12 @@ data class ArbrePlacette(
     val notes: String? = null,
     /** Photo paths of `arbres.photos`, relative to the project folder, in order (mission 022). */
     val photos: List<String> = emptyList(),
+    /** Origin of the stem (schema 1.8.0): `franc_pied`, `rejet` or null when not given ("inconnue"). */
+    val origine: String? = null,
+    /** Coppice identifier (schema 1.8.0), null for a single stem. */
+    val cepeeId: String? = null,
+    /** `perches` for a tree of the pole sub-plot (schema 1.8.0), null for the main inventory. */
+    val sousPlacette: String? = null,
 ) {
     companion object {
         /** Pastille radius bounds (dp) and the diameters they correspond to (Marculus: 7.5 to 80 cm). */
@@ -70,6 +76,9 @@ data class ArbrePlacette(
                     ajoute = r["methode"] == "terrain",
                     notes = (r["notes"] as? String)?.takeIf { it.isNotBlank() },
                     photos = PhotosArbre.lister(r["photos"] as? String),
+                    origine = (r["origine"] as? String)?.takeIf { it in Calibration.ORIGINES_DONNEES },
+                    cepeeId = (r["cepee_id"] as? String)?.takeIf { it.isNotBlank() },
+                    sousPlacette = (r["sous_placette"] as? String)?.takeIf { it == Calibration.PERCHES },
                 )
             }.sortedWith(compareBy(ORDRE_NUMEROS) { it.numero })
         }

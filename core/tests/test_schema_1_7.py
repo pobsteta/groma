@@ -38,8 +38,11 @@ def test_version_au_moins_1_7_0():
     assert _version(charger_schema()["version"]) >= (1, 7, 0)
 
 
-def test_version_exactement_1_7_0_pour_cette_mission():
-    assert charger_schema()["version"] == "1.7.0"
+def test_version_1_7_0_depassee_sans_rupture():
+    # Was "exactly 1.7.0" for mission 037; schema 1.8.0 (mission 136) is the next minor.
+    v = _version(charger_schema()["version"])
+    assert v[0] == 1, "no break: the major version stays 1"
+    assert v[:2] >= (1, 7)
 
 
 def test_rasters_par_placette_inchanges():

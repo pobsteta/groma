@@ -23,6 +23,9 @@ Rules
   get ``V1, V2...`` (by azimuth) so that ``tree_id`` stays unique and non-null
   without shifting the numbers of the trees actually found; ``faux_positif``
   trees get ``F1, F2...`` and are dropped by nemeton on import.
+* Schema 1.8.0 (mission 136): ``origine``, ``cepee_id`` and ``sous_placette`` are field attributes,
+  carried through every case; a pole (``sous_placette = 'perches'``) is neither matched nor
+  numbered by the inventory and is returned as it came.
 * No field attribute is ever lost: a tree that falls out of the inventory
   (outside the radius or under the threshold once measured) is kept as
   ``a_verifier`` when it carries field attributes.
@@ -41,7 +44,10 @@ from scipy.optimize import linear_sum_assignment
 from .azimut import vers_unite
 from .numerotation import ArbreANumeroter, ParametresNumerotation, numeroter, offsets_geographiques
 
-ATTRIBUTS_TERRAIN = ("essence_arbre", "espece", "statut", "qualite", "notes", "photos", "dbh_source")
+ATTRIBUTS_TERRAIN = (
+    "essence_arbre", "espece", "statut", "qualite", "notes", "photos", "dbh_source",
+    "origine", "cepee_id", "sous_placette",  # schema 1.8.0 (mission 136)
+)
 INTERDIT = 1e9
 
 
@@ -65,7 +71,8 @@ class ResultatRapprochement:
 
 def _a_attributs_terrain(a: dict) -> bool:
     return (
-        any(a.get(k) not in (None, "") for k in ("essence_arbre", "qualite", "notes", "photos"))
+        any(a.get(k) not in (None, "") for k in ("essence_arbre", "qualite", "notes", "photos", "cepee_id", "sous_placette"))
+        or a.get("origine") not in (None, "", "inconnue")
         or a.get("statut") not in (None, "", "vivant")
         or a.get("dbh_source") == "mesure"
     )
@@ -88,6 +95,10 @@ def rapprocher(
     Coordinates in Lambert-93; ``centre`` is the measured plot centre.
     """
     res = ResultatRapprochement()
+    # Poles (schema 1.8.0, sous_placette = 'perches') lie under the pre-count threshold: the video
+    # does not see them and the numbering of the inventory ignores them. They go through untouched.
+    perches = [dict(p) for p in provisoires if p.get("sous_placette") == "perches"]
+    provisoires = [p for p in provisoires if p.get("sous_placette") != "perches"]
     n_p, n_d = len(provisoires), len(definitifs)
 
     cout = np.full((n_p, n_d), INTERDIT)
@@ -167,6 +178,22 @@ def rapprocher(
         sortie.append(a)
 
     _renumeroter(sortie, centre, convergence_deg, numerotation, res)
+    # A pole without a number gets "P<k>", never one already worn by another pole (e.g. "P1" typed in QField).
+    pris = {str(a["tree_id"]) for a in perches if (a.get("tree_id") or "").strip()}
+    pris |= {str(a["num_provisoire"]) for a in perches if (a.get("num_provisoire") or "").strip()}
+    k = 0
+    for a in sorted(perches, key=lambda a: (str(a.get("tree_id") or ""), str(a.get("uuid")))):
+        if not (a.get("tree_id") or "").strip():
+            if (a.get("num_provisoire") or "").strip():
+                a["tree_id"] = a["num_provisoire"]
+            else:
+                k += 1
+                while f"P{k}" in pris:
+                    k += 1
+                pris.add(f"P{k}")
+                a["tree_id"] = f"P{k}"
+        a["num_provisoire"] = a.get("num_provisoire") or a["tree_id"]
+        sortie.append(a)
     res.arbres = sortie
     return res
 

@@ -124,7 +124,10 @@ object GeoPackage {
         ecartPrevuM: Double?, date: String = maintenant(), reception: CentreMesure? = null,
     ): Long {
         retirerIndexSpatial(db)
-        return db.transactionImmediate { insererCentre(db, plotId, x, y, qualite, precisionM, ecartPrevuM, date, reception) }
+        return db.transactionImmediate {
+            rouvrir(db, plotId)
+            insererCentre(db, plotId, x, y, qualite, precisionM, ecartPrevuM, date, reception)
+        }
     }
 
     /**
@@ -142,6 +145,7 @@ object GeoPackage {
     ): CentreReleve {
         retirerIndexSpatial(db)
         return db.transactionImmediate {
+            rouvrir(db, plotId)
             val fid = insererCentre(db, plotId, x, y, qualite, precisionM, ecartPrevuM, date, reception)
             val recalees = lirePoints(db, "cibles", plotId).mapNotNull { c ->
                 val az = (c["azimut_mesure"] as? Number)?.toDouble() ?: return@mapNotNull null
@@ -220,6 +224,9 @@ object GeoPackage {
         db.transactionImmediate {
             require(db.requete("SELECT 1 AS un FROM arbres WHERE uuid = ?", listOf(uuid)).isNotEmpty()) { "Arbre inconnu : $uuid." }
             assurerDbhSource(db)
+            if (saisie.keys.any { it in SaisieArbre.CHAMPS_CALIBRATION }) assurerColonnes(db, "arbres", COLONNES_ARBRES_1_8)
+            // A closed calibration plot stays closed only as long as nothing in it moves (decision of Pascal, 2026-12-02).
+            if (saisie.isNotEmpty()) rouvrir(db, db.requete("SELECT plot_id FROM arbres WHERE uuid = ?", listOf(uuid)).single()["plot_id"] as? String)
             val terrain = db.requete("SELECT methode FROM arbres WHERE uuid = ?", listOf(uuid)).single()["methode"] == "terrain"
             if (terrain && saisie.containsKey("dbh_cm") && saisie["dbh_cm"]?.trim().isNullOrEmpty()) {
                 throw IllegalArgumentException("Le diamètre au compas d'un arbre ajouté à la main est obligatoire : il ne peut pas être vidé.")
@@ -229,6 +236,9 @@ object GeoPackage {
                 val v = brut?.trim().orEmpty()
                 when (champ) {
                     "essence_arbre", "qualite" -> maj[champ] = v.ifEmpty { null }
+                    // Schema 1.8.0 (mission 136): empty origin = not given ("inconnue"), never invented.
+                    "origine" -> maj[champ] = v.ifEmpty { "inconnue" }
+                    "cepee_id", "sous_placette" -> maj[champ] = v.ifEmpty { null }
                     "statut" -> maj[champ] = v.ifEmpty { "vivant" }
                     // Mission 022: the value replaces the column (the form starts from the stored one; empty = explicit erase).
                     "notes" -> maj[champ] = brut?.trim()?.takeIf { it.isNotEmpty() }
@@ -278,11 +288,15 @@ object GeoPackage {
     fun ajouterArbre(
         db: BaseSqlite, plotId: String, azimut: Double, distanceM: Double, dbhCm: Double,
         essence: String? = null, statut: String? = null, qualite: String? = null,
+        origine: String? = null, cepeeId: String? = null, sousPlacette: String? = null,
     ): String {
         require(dbhCm.isFinite() && dbhCm >= 0.0 && dbhCm <= SaisieArbre.DBH_MAX_CM) {
             "Le diamètre au compas est obligatoire, entre 0 et ${SaisieArbre.DBH_MAX_CM.toInt()} cm."
         }
-        for ((champ, v) in listOf("essence_arbre" to essence, "statut" to statut, "qualite" to qualite)) {
+        for ((champ, v) in listOf(
+            "essence_arbre" to essence, "statut" to statut, "qualite" to qualite,
+            "origine" to origine, "cepee_id" to cepeeId, "sous_placette" to sousPlacette,
+        )) {
             SaisieArbre.controler(champ, v)?.let { throw IllegalArgumentException(it) }
         }
         return db.transactionImmediate {
@@ -299,6 +313,9 @@ object GeoPackage {
             )
             val geographique = Azimut.magnetiqueVersGeographique(Azimut.depuisUnite(azimut, unite), declinaison)
             assurerDbhSource(db)
+            val calibration = !origine?.trim().isNullOrEmpty() || !cepeeId?.trim().isNullOrEmpty() || !sousPlacette?.trim().isNullOrEmpty()
+            if (calibration) assurerColonnes(db, "arbres", COLONNES_ARBRES_1_8)
+            rouvrir(db, plotId)
             val numeros = db.requete("SELECT tree_id, num_provisoire FROM arbres WHERE plot_id = ?", listOf(plotId))
                 .flatMap { listOf(it["tree_id"], it["num_provisoire"]) }
                 .mapNotNull { (it as? String)?.let(NUMERO_AJOUTE::matchEntire)?.groupValues?.get(1)?.toLongOrNull() }
@@ -314,6 +331,13 @@ object GeoPackage {
                     uuid, Azimut.versUnite(geographique, unite), distanceM,
                 ),
             )
+            if (calibration) {
+                // Schema 1.8.0 (mission 136): origin, coppice and sub-plot given at the creation (empty origin = "inconnue").
+                db.executer(
+                    "UPDATE arbres SET origine = ?, cepee_id = ?, sous_placette = ? WHERE uuid = ?",
+                    listOf(origine?.trim().orEmpty().ifEmpty { "inconnue" }, cepeeId?.trim()?.ifEmpty { null }, sousPlacette?.trim()?.ifEmpty { null }, uuid),
+                )
+            }
             uuid
         }
     }
@@ -325,9 +349,10 @@ object GeoPackage {
      */
     fun supprimerArbreAjoute(db: BaseSqlite, uuid: String, dossierProjet: java.io.File? = null) {
         val photos = db.transactionImmediate {
-            val ligne = db.requete("SELECT methode, photos FROM arbres WHERE uuid = ?", listOf(uuid)).firstOrNull()
+            val ligne = db.requete("SELECT methode, photos, plot_id FROM arbres WHERE uuid = ?", listOf(uuid)).firstOrNull()
                 ?: throw IllegalArgumentException("Arbre inconnu : $uuid.")
             require(ligne["methode"] == "terrain") { "Seul un arbre ajouté à la main peut être supprimé (jamais un arbre de la vidéo)." }
+            rouvrir(db, ligne["plot_id"] as? String)
             db.executer("DELETE FROM arbres WHERE uuid = ? AND methode = 'terrain'", listOf(uuid))
             PhotosArbre.lister(ligne["photos"] as? String)
         }
@@ -351,13 +376,152 @@ object GeoPackage {
      * than 'vivant', or tape diameter), keyed by `uuid`, for the local server (mission 018).
      */
     fun arbresSaisis(db: BaseSqlite): List<Map<String, Any?>> {
-        val avecSource = "dbh_source" in db.requete("PRAGMA table_info(arbres)").map { it["name"] }
-        val source = if (avecSource) "dbh_source" else "'estime' AS dbh_source"
-        return db.requete("SELECT uuid, essence_arbre, dbh_cm, $source, statut, qualite FROM arbres WHERE uuid IS NOT NULL ORDER BY uuid")
+        val colonnes = db.requete("PRAGMA table_info(arbres)").map { it["name"] }
+        val source = if ("dbh_source" in colonnes) "dbh_source" else "'estime' AS dbh_source"
+        // Schema 1.8.0 (mission 136): origin and coppice travel with the other entries when the project has them.
+        val calibration = SaisieArbre.CHAMPS_CALIBRATION.filter { it in colonnes }
+        val supplement = calibration.joinToString("") { ", $it" }
+        return db.requete("SELECT uuid, essence_arbre, dbh_cm, $source, statut, qualite$supplement FROM arbres WHERE uuid IS NOT NULL ORDER BY uuid")
             .filter { a ->
                 a["essence_arbre"]?.toString()?.isNotBlank() == true || a["qualite"]?.toString()?.isNotBlank() == true ||
-                    (a["statut"] != null && a["statut"] != "vivant") || a["dbh_source"] == "mesure"
+                    (a["statut"] != null && a["statut"] != "vivant") || a["dbh_source"] == "mesure" ||
+                    (a["origine"] != null && a["origine"] != "inconnue") || a["cepee_id"]?.toString()?.isNotBlank() == true ||
+                    a["sous_placette"]?.toString()?.isNotBlank() == true
             }
+    }
+
+    // ---- Schema 1.8.0: LiDAR calibration plots (mission 136) ---------------------------------------
+
+    private val COLONNES_ARBRES_1_8 = listOf("origine" to "TEXT DEFAULT 'inconnue'", "cepee_id" to "TEXT", "sous_placette" to "TEXT")
+    private val COLONNES_PLACETTES_1_8 = listOf(
+        "objet" to "TEXT DEFAULT 'inventaire'",
+        "couvert_strate_1" to "INTEGER", "couvert_strate_2" to "INTEGER", "couvert_strate_3" to "INTEGER", "couvert_strate_4" to "INTEGER",
+        "h_pot_m" to "REAL", "strate_bornes_m" to "TEXT", "perches_relevees" to "INTEGER", "rayon_perches_m" to "REAL",
+        "seuil_perches_cm" to "REAL", "coupe_recente" to "TEXT", "cloturee_le" to "DATETIME",
+    )
+
+    /** Adds the columns of [colonnes] missing from [table] (a project prepared before 1.8.0); rows kept. */
+    private fun assurerColonnes(db: BaseSqlite, table: String, colonnes: List<Pair<String, String>>) {
+        val presentes = db.requete("PRAGMA table_info($table)").map { it["name"] }
+        for ((nom, type) in colonnes) if (nom !in presentes) db.executer("ALTER TABLE $table ADD COLUMN $nom $type")
+    }
+
+    /**
+     * Locks the closing (decision of Pascal, 2026-12-02): any change to a closed plot, or to one of its trees or its
+     * centre, erases `cloturee_le`; the plot must be closed again. Inside the caller's transaction; does nothing for a
+     * project prepared before 1.8.0 (no column) or an open plot. Only [clorePlacette] writes `cloturee_le`.
+     */
+    private fun rouvrir(db: BaseSqlite, plotId: String?) {
+        if (plotId == null || "cloturee_le" !in db.requete("PRAGMA table_info(placettes)").map { it["name"] }) return
+        db.executer("UPDATE placettes SET cloturee_le = NULL WHERE plot_id = ? AND cloturee_le IS NOT NULL", listOf(plotId))
+    }
+
+    /**
+     * Writes values entered for ONE plot (schema 1.8.0): [saisie] maps a field of [SaisiePlacette.CHAMPS] to the raw
+     * text typed; an absent key leaves the column untouched, an empty value erases it (NULL, never a default: a
+     * cover left blank is "not given", not 0). One immediate transaction; IllegalArgumentException, nothing
+     * written, on an invalid value or an unknown plot. A project prepared before 1.8.0 gets the columns added.
+     */
+    fun modifierPlacette(db: BaseSqlite, plotId: String, saisie: Map<String, String?>) {
+        for ((champ, valeur) in saisie) SaisiePlacette.controler(champ, valeur)?.let { throw IllegalArgumentException(it) }
+        db.transactionImmediate {
+            require(db.requete("SELECT 1 AS un FROM placettes WHERE plot_id = ?", listOf(plotId)).isNotEmpty()) { "Placette inconnue : $plotId." }
+            assurerColonnes(db, "placettes", COLONNES_PLACETTES_1_8)
+            if (saisie.isNotEmpty()) rouvrir(db, plotId)
+            val maj = LinkedHashMap<String, Any?>()
+            for ((champ, brut) in saisie) maj[champ] = SaisiePlacette.valeur(champ, brut)
+            if (maj.isNotEmpty()) {
+                db.executer("UPDATE placettes SET ${maj.keys.joinToString(", ") { "$it = ?" }} WHERE plot_id = ?", maj.values.toList() + plotId)
+            }
+        }
+    }
+
+    /** Trees of [plotId] as the calibration check sees them (tolerates a project prepared before 1.8.0). */
+    fun arbresCalibration(db: BaseSqlite, plotId: String): List<ArbreCalibration> {
+        val video = db.requete("SELECT uuid, dbh_cm FROM detections WHERE plot_id = ?", listOf(plotId))
+            .associate { it["uuid"] as? String to (it["dbh_cm"] as? Number)?.toDouble() }
+        return lirePoints(db, "arbres", plotId).mapNotNull { r ->
+            val uuid = r["uuid"] as? String ?: return@mapNotNull null
+            val dbh = (r["dbh_cm"] as? Number)?.toDouble()
+            val mesure = r["dbh_source"] == "mesure"
+            ArbreCalibration(
+                uuid = uuid,
+                numero = (r["tree_id"] as? String)?.takeIf { it.isNotBlank() } ?: (r["num_provisoire"] as? String)?.takeIf { it.isNotBlank() },
+                dbhCm = dbh,
+                dbhEstimeCm = video[uuid] ?: dbh.takeIf { !mesure },
+                distanceM = (r["distance_m"] as? Number)?.toDouble(),
+                dbhMesure = mesure,
+                origine = r["origine"] as? String,
+                cepeeId = r["cepee_id"] as? String,
+                sousPlacette = r["sous_placette"] as? String,
+                etatDetection = r["etat_detection"] as? String,
+            )
+        }
+    }
+
+    /**
+     * Closing check of [plotId]: not applicable unless `objet = 'calibration_lidar'`. The centre counts as
+     * measured at RTK fix only if the LATEST `centres_mesures` row (highest fid) says `fix`.
+     */
+    fun controlerCalibration(db: BaseSqlite, plotId: String): ControleCalibration {
+        val placette = db.requete("SELECT * FROM placettes WHERE plot_id = ?", listOf(plotId)).firstOrNull()
+            ?: throw IllegalArgumentException("Placette inconnue : $plotId.")
+        val centre = dernierCentreParPlacette(db, plotId).firstOrNull()
+        return Calibration.controler(placette, centre?.get("qualite_gnss") as? String, centre != null, arbresCalibration(db, plotId))
+    }
+
+    /** Everything the plot screen shows for [plotId], read in one go (tolerates a project prepared before 1.8.0). */
+    fun etatCalibration(db: BaseSqlite, plotId: String): EtatCalibration {
+        val p = db.requete("SELECT * FROM placettes WHERE plot_id = ?", listOf(plotId)).firstOrNull()
+            ?: throw IllegalArgumentException("Placette inconnue : $plotId.")
+        val controle = controlerCalibration(db, plotId)
+        return EtatCalibration(
+            applicable = controle.applicable,
+            couverts = (1..4).map { (p["couvert_strate_$it"] as? Number)?.toInt() },
+            coupeRecente = (p["coupe_recente"] as? String)?.takeIf { it.isNotBlank() },
+            clotureeLe = (p["cloturee_le"] as? String)?.takeIf { it.isNotBlank() },
+            controle = controle,
+            rapport = rapportDiametres(db, plotId),
+            hPotM = (p["h_pot_m"] as? Number)?.toDouble(),
+            strateBornesM = (p["strate_bornes_m"] as? String)?.takeIf { it.isNotBlank() },
+            perchesRelevees = (p["perches_relevees"] as? Number)?.toInt(),
+            rayonPerchesM = (p["rayon_perches_m"] as? Number)?.toDouble(),
+            seuilPerchesCm = (p["seuil_perches_cm"] as? Number)?.toDouble(),
+        )
+    }
+
+    /** Video minus tape diameters of [plotId] (the report asked by the brief, section 3.5). */
+    fun rapportDiametres(db: BaseSqlite, plotId: String): RapportDiametres {
+        val video = db.requete("SELECT uuid, dbh_cm FROM detections WHERE plot_id = ?", listOf(plotId))
+            .mapNotNull { r -> (r["uuid"] as? String)?.let { it to (r["dbh_cm"] as? Number)?.toDouble() } }.toMap()
+        return Calibration.rapportDiametres(arbresCalibration(db, plotId), video)
+    }
+
+    /**
+     * Why the package of [plotId] must not be sent, null when it may ([Calibration.refusEnvoi]): a `calibration_lidar`
+     * plot not closed. Tolerates a project prepared before 1.8.0 (never refused). Unknown plot: null (nothing to say).
+     */
+    fun refusEnvoi(db: BaseSqlite, plotId: String): String? {
+        val colonnes = db.requete("PRAGMA table_info(placettes)").map { it["name"] }
+        if ("objet" !in colonnes) return null
+        val p = db.requete("SELECT * FROM placettes WHERE plot_id = ?", listOf(plotId)).firstOrNull() ?: return null
+        return Calibration.refusEnvoi(plotId, p["objet"] as? String, p["cloturee_le"] as? String)
+    }
+
+    /**
+     * Closes a `calibration_lidar` plot: [controlerCalibration] must find nothing missing, then `cloturee_le`
+     * is stamped. Otherwise IllegalStateException whose message lists what is missing (one line each) and
+     * nothing is written. IllegalArgumentException for a plot that is not a calibration plot.
+     */
+    fun clorePlacette(db: BaseSqlite, plotId: String, date: String = maintenant()): ControleCalibration {
+        val controle = controlerCalibration(db, plotId)
+        require(controle.applicable) { "La placette $plotId n'est pas une placette de calibration du LiDAR." }
+        check(controle.complet) { controle.manques.joinToString("\n") }
+        db.transactionImmediate {
+            assurerColonnes(db, "placettes", COLONNES_PLACETTES_1_8)
+            db.executer("UPDATE placettes SET cloturee_le = ? WHERE plot_id = ?", listOf(date, plotId))
+        }
+        return controle
     }
 
     /** Latest row of `centres_mesures` for each plot (or for [plotId] only): highest fid. */
@@ -384,6 +548,8 @@ object GeoPackage {
                 inseres++
             }
         }
+        // Trees move through the detection triggers: a closed calibration plot must be closed again.
+        for (plot in detections.map { it.plotId }.distinct()) rouvrir(db, plot)
         Pair(inseres, maj)
     }
 

@@ -5,6 +5,8 @@ import android.util.Log
 import groma.core.ArbrePlacette
 import groma.core.Azimut
 import groma.core.CentreMesure
+import groma.core.ControleCalibration
+import groma.core.EtatCalibration
 import groma.core.resumeReception
 import groma.core.CiblePlacee
 import groma.core.PlacementCible
@@ -144,6 +146,20 @@ class Projet(val dossier: File) {
         ouvrir().use { GeoPackage.modifierArbre(SqliteAndroid(it), uuid, saisie) }
     }
 
+    /** Schema 1.8.0 (mission 136): what the plot screen shows of a LiDAR calibration plot. */
+    fun etatCalibration(plotId: String): EtatCalibration = ouvrir().use { GeoPackage.etatCalibration(SqliteAndroid(it), plotId) }
+
+    /** Covers, recent cut... typed for the plot ([GeoPackage.modifierPlacette]); throws IllegalArgumentException on a refused value. */
+    fun modifierPlacette(plotId: String, saisie: Map<String, String?>) {
+        ouvrir().use { GeoPackage.modifierPlacette(SqliteAndroid(it), plotId, saisie) }
+    }
+
+    /** Why the package of the plot must not be sent (a `calibration_lidar` plot not closed), null when it may ([GeoPackage.refusEnvoi]). */
+    fun refusEnvoi(plotId: String): String? = ouvrir().use { GeoPackage.refusEnvoi(SqliteAndroid(it), plotId) }
+
+    /** Closes the calibration plot ([GeoPackage.clorePlacette]); IllegalStateException lists what is missing. */
+    fun clorePlacette(plotId: String): ControleCalibration = ouvrir().use { GeoPackage.clorePlacette(SqliteAndroid(it), plotId) }
+
     /**
      * Adds a tree forgotten by the video ([GeoPackage.ajouterArbre], mission 023): [azimut] in the plot's unit,
      * [saisie] as typed in the form (essence_arbre, dbh_cm required, statut, qualite). Throws IllegalArgumentException
@@ -152,7 +168,10 @@ class Projet(val dossier: File) {
     fun ajouterArbre(plotId: String, azimut: Double, distanceM: Double, saisie: Map<String, String?>): String {
         val dbh = SaisieArbre.diametre(saisie["dbh_cm"]) ?: throw IllegalArgumentException("Le diamètre au compas est obligatoire.")
         return ouvrir().use {
-            GeoPackage.ajouterArbre(SqliteAndroid(it), plotId, azimut, distanceM, dbh, saisie["essence_arbre"], saisie["statut"], saisie["qualite"])
+            GeoPackage.ajouterArbre(
+                SqliteAndroid(it), plotId, azimut, distanceM, dbh, saisie["essence_arbre"], saisie["statut"], saisie["qualite"],
+                origine = saisie["origine"], cepeeId = saisie["cepee_id"], sousPlacette = saisie["sous_placette"],
+            )
         }
     }
 

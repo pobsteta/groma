@@ -57,6 +57,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import groma.app.R
 import groma.core.ArbrePlacette
+import groma.core.Calibration
 import groma.core.Essences
 import groma.core.SaisieArbre
 import kotlinx.coroutines.launch
@@ -94,6 +95,8 @@ fun FicheArbre(
     dossierProjet: File? = null,
     plotId: String = "",
     onNettoyerPhotos: (List<String>) -> Unit = {},
+    /** Mission 136: the tree is in the tape sub-sample of a calibration plot (borderline tree or one in five). */
+    aMesurerAuCompas: Boolean = false,
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -108,6 +111,12 @@ fun FicheArbre(
             var compas by rememberSaveable { mutableStateOf(compasInitial) }
             var statut by rememberSaveable { mutableStateOf(arbre.statut) }
             var qualite by rememberSaveable { mutableStateOf(arbre.qualite.orEmpty()) }
+            // Schema 1.8.0 (mission 136): origin saved at the touch (one gesture), coppice text with the other fields.
+            var origine by rememberSaveable { mutableStateOf(arbre.origine.orEmpty()) }
+            var cepee by rememberSaveable { mutableStateOf(arbre.cepeeId.orEmpty()) }
+            // Pole of the sub-plot (schema 1.8.0): marked here, saved with « Enregistrer » (or at the creation).
+            var perche by rememberSaveable { mutableStateOf(arbre.sousPlacette == Calibration.PERCHES) }
+            val erreurCepee = SaisieArbre.controler("cepee_id", cepee)
             var erreurEssence by remember { mutableStateOf<String?>(null) }
             var erreurGenerale by remember { mutableStateOf<String?>(null) }
             var enCours by remember { mutableStateOf(false) }
@@ -159,12 +168,21 @@ fun FicheArbre(
                 erreurGenerale = null
                 val code = resoudreEssence()
                 erreurEssence = if (code == null) ctx.getString(R.string.fiche_essence_a_choisir) else SaisieArbre.controler("essence_arbre", code)
-                if (code == null || erreurEssence != null || erreurCompas != null || (avecTerrain && erreurNote != null)) return
+                if (code == null || erreurEssence != null || erreurCompas != null || erreurCepee != null || (avecTerrain && erreurNote != null)) return
                 val saisie = linkedMapOf<String, String?>()
                 if (creation || code != arbre.essence.orEmpty()) saisie["essence_arbre"] = code
                 if (creation || compas.trim() != compasInitial) saisie["dbh_cm"] = compas.trim()
                 if (creation || statut != arbre.statut) saisie["statut"] = statut
                 if (creation || qualite != arbre.qualite.orEmpty()) saisie["qualite"] = qualite
+                if (creation) {
+                    // The tree does not exist yet: origin, coppice and pole travel with its creation.
+                    if (origine.isNotEmpty()) saisie["origine"] = origine
+                    if (cepee.trim().isNotEmpty()) saisie["cepee_id"] = cepee.trim()
+                    if (perche) saisie["sous_placette"] = Calibration.PERCHES
+                } else {
+                    if (cepee.trim() != arbre.cepeeId.orEmpty()) saisie["cepee_id"] = cepee.trim()
+                    if (perche != (arbre.sousPlacette == Calibration.PERCHES)) saisie["sous_placette"] = if (perche) Calibration.PERCHES else ""
+                }
                 if (avecTerrain) {
                     if (note.trim() != arbre.notes.orEmpty()) saisie["notes"] = note.trim()
                     if (photosEtat.modifiee) saisie["photos"] = PhotosArbre.joindre(photos).orEmpty()
@@ -254,6 +272,7 @@ fun FicheArbre(
                         else arbre.dbhEstimeCm?.let { stringResource(R.string.fiche_diametre_estime, nombreAffiche(it)) } ?: stringResource(R.string.fiche_sans_estimation),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (aMesurerAuCompas) Text(stringResource(R.string.fiche_a_mesurer), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
                 }
 
                 OutlinedTextField(
@@ -294,6 +313,50 @@ fun FicheArbre(
                         // A second touch on the chosen quality empties it.
                         FilterChip(selected = qualite == q, onClick = { qualite = if (qualite == q) "" else q }, label = { Text(q) })
                     }
+                }
+
+                run {
+                    Text(stringResource(R.string.fiche_origine), style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("franc_pied" to R.string.fiche_origine_franc_pied, "rejet" to R.string.fiche_origine_rejet).forEach { (valeur, libelle) ->
+                            // A touch writes at once; a second touch on the chosen origin erases it ("inconnue").
+                            FilterChip(
+                                selected = origine == valeur,
+                                enabled = !enCours,
+                                onClick = {
+                                    val nouvelle = if (origine == valeur) "" else valeur
+                                    val avant = origine
+                                    origine = nouvelle
+                                    // At the creation the tree does not exist yet: the choice travels with it.
+                                    if (!creation) scope.launch {
+                                        try { onEnregistrer(mapOf("origine" to nouvelle)) }
+                                        catch (e: Exception) { origine = avant; erreurGenerale = ctx.getString(R.string.fiche_erreur, e.message ?: e.javaClass.simpleName) }
+                                    }
+                                },
+                                label = { Text(stringResource(libelle), style = MaterialTheme.typography.titleMedium) },
+                                modifier = Modifier.padding(vertical = 4.dp),
+                            )
+                        }
+                    }
+                    Text(stringResource(if (creation) R.string.fiche_origine_aide_creation else R.string.fiche_origine_aide), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (origine == "rejet") {
+                        OutlinedTextField(
+                            value = cepee,
+                            onValueChange = { cepee = it },
+                            label = { Text(stringResource(R.string.fiche_cepee)) },
+                            isError = erreurCepee != null,
+                            supportingText = { if (erreurCepee != null) Text(erreurCepee) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    FilterChip(
+                        selected = perche,
+                        enabled = !enCours,
+                        onClick = { perche = !perche },
+                        label = { Text(stringResource(R.string.fiche_perche), style = MaterialTheme.typography.titleMedium) },
+                        modifier = Modifier.padding(vertical = 4.dp),
+                    )
                 }
 
                 if (avecTerrain) {

@@ -34,7 +34,9 @@ import groma.app.gnss.ServiceGnssRtk
 import groma.app.gnss.SourcePosition
 import groma.app.ui.EcranCarte
 import groma.app.ui.EcranPlacette
+import groma.core.CleProjet
 import groma.core.ArbrePlacette
+import groma.core.EtatCalibration
 import groma.core.FilmCapture
 import groma.core.CiblePlacee
 import groma.core.ParametresPlacette
@@ -160,7 +162,7 @@ class MainActivity : AppCompatActivity() {
                                     try {
                                         val p = ouvert.parametres(plot)
                                         val c = ouvert.centrePourCibles(plot)
-                                        EtatCibles(p, c.mesure, ouvert.ciblesPlacees(plot, p.uniteAzimut), Pair(c.x, c.y), ouvert.arbres(plot), c.qualite, c.precisionM, c.reception, c.dateMesure, c.ecartM, c.prevu)
+                                        EtatCibles(p, c.mesure, ouvert.ciblesPlacees(plot, p.uniteAzimut), Pair(c.x, c.y), ouvert.arbres(plot), c.qualite, c.precisionM, c.reception, c.dateMesure, c.ecartM, c.prevu, runCatching { ouvert.etatCalibration(plot) }.getOrNull())
                                     } catch (e: Exception) { null }
                                 } ?: if (centreVersion > 0) value else null
                             }
@@ -195,6 +197,16 @@ class MainActivity : AppCompatActivity() {
                                     },
                                     onSupprimerArbre = { uuid ->
                                         withContext(Dispatchers.IO) { ouvert.supprimerArbreAjoute(uuid); EnvoiTerrainWorker.apresEnregistrement(this@MainActivity, ouvert, plot); ouvert.arbres(plot) }
+                                            .also { ServicePartageQfield.demarrer(this@MainActivity) }
+                                    },
+                                    calibrationInitiale = e.calibration,
+                                    onEtatCalibration = { withContext(Dispatchers.IO) { ouvert.etatCalibration(plot) } },
+                                    onModifierPlacette = { champ, valeur ->
+                                        withContext(Dispatchers.IO) { ouvert.modifierPlacette(plot, mapOf(champ to valeur)); EnvoiTerrainWorker.apresEnregistrement(this@MainActivity, ouvert, plot); ouvert.etatCalibration(plot) }
+                                            .also { ServicePartageQfield.demarrer(this@MainActivity) }
+                                    },
+                                    onClorePlacette = {
+                                        withContext(Dispatchers.IO) { ouvert.clorePlacette(plot); Preferences.envoiPaquetEnAttente(this@MainActivity, ouvert.projetId, plot); EnvoiTerrainWorker.apresEnregistrement(this@MainActivity, ouvert, plot); ouvert.etatCalibration(plot) }
                                             .also { ServicePartageQfield.demarrer(this@MainActivity) }
                                     },
                                     onPlacer = { id, az, d, dbh, source ->
@@ -441,6 +453,8 @@ private class EtatCibles(
     val centreQualite: String? = null, val centrePrecisionM: Double? = null,
     val centreReception: String? = null, val centreDate: String? = null,
     val centreEcartM: Double? = null, val centrePrevu: Position? = null,
+    /** Schema 1.8.0 (mission 136); null when the project cannot say. */
+    val calibration: EtatCalibration? = null,
 )
 
 object Preferences {
@@ -463,6 +477,21 @@ object Preferences {
     fun memoriserReglages(ctx: Context, r: Reglages) =
         prefs(ctx).edit().putString("serveur", r.serveur).putString("jeton", r.jeton).putBoolean("4g", r.envoi4g)
             .putString("theme", r.theme.name).putBoolean("plein_ecran", r.pleinEcran).putBoolean("film_capture", r.enregistrerFilm).apply()
+
+    private fun cleAttente(projetId: String, plotId: String) = "paquet_attente_" + CleProjet.chemin(projetId, plotId)
+
+    /** The package of a calibration plot not yet closed stays on the phone; remembered so that closing the plot sends it. */
+    fun attendreCloture(ctx: Context, projetId: String, plotId: String) =
+        prefs(ctx).edit().putBoolean(cleAttente(projetId, plotId), true).apply()
+
+    /** Closing a plot sends its package if it was held back ([attendreCloture]); once only. */
+    fun envoiPaquetEnAttente(ctx: Context, projetId: String, plotId: String) {
+        if (!prefs(ctx).getBoolean(cleAttente(projetId, plotId), false)) return
+        val paquet = File(ctx.getExternalFilesDir("paquets"), CleProjet.chemin(projetId, plotId, ".groma.zip"))
+        if (!paquet.exists()) return
+        planifierEnvoi(ctx, paquet, projetId, plotId)
+        prefs(ctx).edit().remove(cleAttente(projetId, plotId)).apply()
+    }
 
     fun planifierEnvoi(ctx: Context, paquet: File, projetId: String, plotId: String) {
         val p = prefs(ctx)

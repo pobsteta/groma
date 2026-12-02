@@ -1,0 +1,108 @@
+{
+ "README": "Écart = diamètre vidéo - diamètre au compas. Biais = moyenne ; écart type d'échantillon (n-1).",
+ "cas": [
+  {
+   "nom": "trois_arbres",
+   "arbres": [
+    {
+     "uuid": "m1",
+     "dbh_cm": 28,
+     "dbh_source": "mesure"
+    },
+    {
+     "uuid": "m2",
+     "dbh_cm": 26,
+     "dbh_source": "mesure"
+    },
+    {
+     "uuid": "m3",
+     "dbh_cm": 37,
+     "dbh_source": "mesure"
+    },
+    {
+     "uuid": "m4",
+     "dbh_cm": 50,
+     "dbh_source": "estime"
+    },
+    {
+     "uuid": "m5",
+     "dbh_cm": 19,
+     "dbh_source": "mesure",
+     "methode": "terrain"
+    },
+    {
+     "uuid": "m6",
+     "dbh_cm": 19,
+     "dbh_source": "mesure",
+     "etat_detection": "faux_positif"
+    }
+   ],
+   "detections": [
+    {
+     "uuid": "m1",
+     "dbh_cm": 30
+    },
+    {
+     "uuid": "m2",
+     "dbh_cm": 25
+    },
+    {
+     "uuid": "m3",
+     "dbh_cm": 40
+    },
+    {
+     "uuid": "m4",
+     "dbh_cm": 52
+    },
+    {
+     "uuid": "m6",
+     "dbh_cm": 40
+    }
+   ],
+   "n": 3,
+   "biais_cm": 1.3333333,
+   "ecart_type_cm": 2.081666,
+   "sans_video": 1
+  },
+  {
+   "nom": "un_seul",
+   "arbres": [
+    {
+     "uuid": "o1",
+     "dbh_cm": 20,
+     "dbh_source": "mesure"
+    }
+   ],
+   "detections": [
+    {
+     "uuid": "o1",
+     "dbh_cm": 23
+    }
+   ],
+   "n": 1,
+   "biais_cm": 3.0,
+   "ecart_type_cm": null,
+   "sans_video": 0
+  },
+  {
+   "nom": "aucun_compas",
+   "arbres": [
+    {
+     "uuid": "z1",
+     "dbh_cm": 20,
+     "dbh_source": "estime"
+    }
+   ],
+   "detections": [
+    {
+     "uuid": "z1",
+     "dbh_cm": 20
+    }
+   ],
+   "n": 0,
+   "biais_cm": null,
+   "ecart_type_cm": null,
+   "sans_video": 0
+  }
+ ]
+}
