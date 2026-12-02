@@ -178,9 +178,20 @@ def rapprocher(
         sortie.append(a)
 
     _renumeroter(sortie, centre, convergence_deg, numerotation, res)
-    for k, a in enumerate(sorted(perches, key=lambda a: (str(a.get("tree_id") or ""), str(a.get("uuid")))), start=1):
+    # A pole without a number gets "P<k>", never one already worn by another pole (e.g. "P1" typed in QField).
+    pris = {str(a["tree_id"]) for a in perches if (a.get("tree_id") or "").strip()}
+    pris |= {str(a["num_provisoire"]) for a in perches if (a.get("num_provisoire") or "").strip()}
+    k = 0
+    for a in sorted(perches, key=lambda a: (str(a.get("tree_id") or ""), str(a.get("uuid")))):
         if not (a.get("tree_id") or "").strip():
-            a["tree_id"] = a.get("num_provisoire") or f"P{k}"
+            if (a.get("num_provisoire") or "").strip():
+                a["tree_id"] = a["num_provisoire"]
+            else:
+                k += 1
+                while f"P{k}" in pris:
+                    k += 1
+                pris.add(f"P{k}")
+                a["tree_id"] = f"P{k}"
         a["num_provisoire"] = a.get("num_provisoire") or a["tree_id"]
         sortie.append(a)
     res.arbres = sortie

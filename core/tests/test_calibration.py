@@ -310,10 +310,26 @@ def test_rapprochement_arbre_non_retrouve_garde_origine_et_cepee_id():
 
 
 def test_origine_seule_empeche_de_perdre_un_arbre_sorti_de_l_inventaire():
-    # A tree matched nowhere and outside the radius carried only its origin: it must not be dropped.
+    # Matched with a detection outside the radius, no number, no attribute but its origin: it is the only
+    # reason to keep it (without ``origine`` in ``_a_attributs_terrain`` the tree is dropped).
     loin = (1030.0, 2000.0)
-    prov = [_prov("u1", "1", loin, 30.0, origine="franc_pied")]
-    res = _run(prov, [])
+    prov = [_prov("u1", None, loin, 30.0, origine="franc_pied")]
+    res = _run(prov, [_def(loin, 30.0)])
+    assert [a["uuid"] for a in res.arbres] == ["u1"]
+    assert res.arbres[0]["etat_detection"] == "a_verifier" and res.arbres[0]["origine"] == "franc_pied"
+
+
+def test_origine_inconnue_ne_retient_pas_un_arbre_sorti_de_l_inventaire():
+    # Counter-proof: with no origin given (or "inconnue") the same tree leaves, as before 1.8.0.
+    loin = (1030.0, 2000.0)
+    for origine in (None, "inconnue"):
+        res = _run([_prov("u1", None, loin, 30.0, origine=origine)], [_def(loin, 30.0)])
+        assert res.arbres == []
+
+
+def test_cepee_seule_retient_un_arbre_sorti_de_l_inventaire():
+    loin = (1030.0, 2000.0)
+    res = _run([_prov("u1", None, loin, 30.0, cepee_id="C7")], [_def(loin, 30.0)])
     assert [a["uuid"] for a in res.arbres] == ["u1"]
 
 
@@ -363,3 +379,34 @@ def test_declencheur_de_mise_a_jour_ne_touche_pas_origine(tmp_path):
     ecrire_detections(chemin, [{**d, "dbh_cm": 31.0}])
     (a,) = lire_points(chemin, "arbres")
     assert (a["origine"], a["cepee_id"], a["dbh_cm"]) == ("rejet", "C1", 31.0)
+
+
+def test_perche_sans_numero_n_entre_pas_en_collision_avec_une_perche_deja_numerotee():
+    p1 = _prov("up1", "P1", (1001.0, 2001.0), 3.0, sous_placette="perches")
+    sans = _prov("up2", None, (1002.0, 2001.0), 3.0, sous_placette="perches")
+    sans["num_provisoire"] = None
+    res = _run([_prov("u1", "1", P1, 30.0), p1, sans], [_def(P1, 31.0)])
+    a = {x["uuid"]: x for x in res.arbres}
+    assert a["up1"]["tree_id"] == "P1"
+    assert a["up2"]["tree_id"] == "P2"
+    ids = [x["tree_id"] for x in res.arbres]
+    assert len(ids) == len(set(ids))
+
+
+def test_sous_echantillon_exclut_les_arbres_a_verifier():
+    arbres = [
+        {"uuid": f"u{i}", "tree_id": str(i), "dbh_cm": 30.0, "dbh_estime_cm": 30.0, "distance_m": 5.0, "etat_detection": "definitif"}
+        for i in range(1, 8)
+    ]
+    # u1 and u6 are the one-in-five draw (ranks 1 and 6). Marking u1 "a_verifier" removes it from the
+    # inventory: the draw restarts on the remaining trees, and u1 is never asked for the tape.
+    arbres[0]["etat_detection"] = "a_verifier"
+    inv = [a["uuid"] for a in cal.arbres_inventaire(arbres)]
+    assert "u1" not in inv
+    echantillon = cal.sous_echantillon_compas(arbres)
+    assert "u1" not in echantillon
+    assert echantillon == ["u2", "u7"]
+    # a borderline tree still to be verified is not asked either
+    arbres[2]["etat_detection"] = "a_verifier"
+    arbres[2]["distance_m"] = 14.9
+    assert "u3" not in cal.sous_echantillon_compas(arbres) and "u3" not in cal.arbres_limites(arbres)

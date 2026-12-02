@@ -11,12 +11,13 @@ Rules
   diameter lies in ``[seuil, seuil + MARGE_SEUIL_CM]`` or the tree stands at
   ``rayon - MARGE_BORD_M`` or farther from the centre. The brief leaves the exact values to
   Pascal ("seuil + 2 à 3 cm", "moins de 0,5 m du rayon"): the wider ones are taken, so that
-  no doubtful tree escapes the tape. **To be confirmed by Pascal.**
+  no doubtful tree escapes the tape. **Confirmed by Pascal on 2026-12-02** (current values kept).
 * **Tape sub-sample** (decision of Pascal, 2026-12-01): the borderline trees plus one tree out of
   five in numbering order (systematic draw). Numbers sort numerically, numbers before text; the
   draw starts at the first tree and takes ranks 1, 6, 11... (indices 0, 5, 10), hence
   ``ceil(n / 5)`` trees: when ``n`` is not a multiple of five the extra tree is measured, never
-  dropped (the more cautious reading). **To be confirmed by Pascal.**
+  dropped (the more cautious reading: one measures more, never less). A prudent reading of "one tree
+  out of five", **not a decision of Pascal**.
 * **Closing**: a ``calibration_lidar`` plot closes only if the centre is RTK ``fix``, every stem
   has its origin, the four covers are given and the sub-sample is measured with the tape
   (``dbh_source == 'mesure'``). The messages say what is missing.
