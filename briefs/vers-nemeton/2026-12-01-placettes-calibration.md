@@ -39,20 +39,29 @@ d'inventaire qui suppose `dbh_cm >= seuil_diam_cm` (surface terrière, comptages
 | `coupe_recente` | TEXT, `non`, `oui`, `inconnu` | Coupe constatée sur le terrain depuis le vol LiDAR. **Vide = `inconnu`.** `oui` : placette à exclure de la calibration (ADR 0010 de typopeuplement). nemeton ou typopeuplement la recoupe avec le MNH. |
 | `cloturee_le` | DATETIME (UTC, ISO 8601) | **Ajout de Groma, hors du brief du 2026-11-30**, nécessaire pour qu'une clôture existe. Posée seulement quand le contrôle ne trouve rien à compléter. Vide : placette non close. |
 
-Une placette `calibration_lidar` dont `cloturee_le` est vide est **incomplète** : nemeton ne doit pas
-la verser à la calibration.
+**Règle d'exclusion (décision de Pascal, 2026-12-02) : nemeton exclut de la calibration toute placette
+`calibration_lidar` non close, c'est-à-dire dont `cloturee_le` est vide.** La clôture est verrouillée
+dans Groma : toute modification d'une placette close, d'un de ses arbres ou de son centre efface
+`cloturee_le`, et la placette doit être close de nouveau. Une date présente veut donc dire « rien n'a
+bougé depuis le contrôle ». Groma n'envoie d'ailleurs pas le paquet vidéo d'une placette
+`calibration_lidar` non close (il part à la clôture) ; le paquet « terrain », lui, part au fil des
+saisies : c'est `cloturee_le` qui fait foi à l'import, pas la présence d'un paquet.
 
 ## 2. Ce que la préparation (`creer_projet_inventaire_video()`) doit écrire
 
 * `objet = 'calibration_lidar'` sur les placettes d'une campagne de calibration ; `inventaire` (ou
   rien) sinon. Les valeurs sont celles du domaine, pas d'autres.
-* `h_pot_m` si typopeuplement le fournit au pixel du centre (le projet doit alors afficher les bornes
-  des strates : un quart de `h_pot_m` chacune).
+* `h_pot_m` si typopeuplement le fournit au pixel du centre. **Groma affiche alors lui-même les bornes
+  des strates** (un quart de `h_pot_m` chacune) dans l'écran de la placette ; rien à afficher côté
+  nemeton. Quand `h_pot_m` reste vide, l'opérateur note les bornes dans Groma (`strate_bornes_m`,
+  « a;b;c »).
 * Le plan de calibration lui-même (types de peuplement, classes de hauteur) reste **hors de Groma** :
   c'est le brief à `nemetonshiny` du § 5.
 * Les formulaires QField, s'il y en a : `origine` (liste de valeurs `franc_pied`, `rejet`, `inconnue`)
   et `cepee_id` sur `arbres` ; `couvert_strate_1` à `4` (entier de 0 à 10), `coupe_recente` sur
-  `placettes`. Groma les saisit déjà ; QField est facultatif.
+  `placettes`. Groma saisit tous les champs de ce brief (hors `objet` et `h_pot_m`, qui viennent de
+  nemeton) : origine, cépée, marquage d'une perche (`sous_placette`), couverts, bornes des strates,
+  perches relevées avec leur rayon et leur seuil, coupe récente, clôture ; QField est facultatif.
 
 ## 3. Ce que Groma garantit (règle 5 : aucun attribut saisi n'est perdu)
 
@@ -77,13 +86,15 @@ Une placette `calibration_lidar` se clôt si, et seulement si :
 2. chaque tige (hors faux positifs, perches comprises) a `origine` = `franc_pied` ou `rejet` ;
 3. les quatre couverts sont donnés (0 compte comme donné) ;
 4. si `perches_relevees = 1`, `rayon_perches_m` et `seuil_perches_cm` sont donnés ;
-5. les arbres du **sous-échantillon au compas** ont `dbh_source = 'mesure'`. Sous-échantillon, par
+5. les arbres du **sous-échantillon au compas** ont `dbh_source = 'mesure'` (les arbres `a_verifier` et
+   les perches n'en font pas partie). Sous-échantillon, par
    décision de Pascal du 2026-12-01 : les **arbres limites** plus **un arbre sur cinq** dans l'ordre de
    numérotation (rangs 1, 6, 11, ...). Un arbre est limite si son diamètre estimé par la vidéo est dans
    `[seuil ; seuil + 3 cm]` ou s'il est à `rayon - 0,5 m` ou plus du centre.
 
-Les valeurs de « limite » (3 cm, 0,5 m) et le choix du rang de départ sont **provisoires, à confirmer
-par Pascal**. Le rapport de qualité (biais et écart type, vidéo moins compas, sur les arbres mesurés
+Les valeurs de « limite » (3 cm, 0,5 m) sont **confirmées par Pascal (2026-12-02)**. Le départ du tirage
+au rang 1 et l'arrondi vers le haut (on mesure plus, jamais moins) sont une **lecture prudente** de
+« un arbre sur cinq », pas une décision de Pascal. Le rapport de qualité (biais et écart type, vidéo moins compas, sur les arbres mesurés
 au compas que la vidéo avait vus) se calcule avec `groma.calibration.rapport_diametres` (Python) ou
 `GeoPackage.rapportDiametres` (Kotlin) : nemeton peut le recalculer à l'import avec
 `detections.dbh_cm` (vidéo) et `arbres.dbh_cm` où `dbh_source = 'mesure'` (compas).
@@ -96,9 +107,12 @@ typopeuplement). Hors périmètre de Groma ; un brief à `nemetonshiny` suivra s
 
 ## 6. Critères d'acceptation côté nemeton
 
+* **Recopier le schéma 1.8.0** (`core/src/groma/donnees/inventaire_video.schema.json`) dans
+  `inst/inventaire_video/`, comme pour les briefs 1.4.0, 1.6.0 et 1.7.0. L'exemple de référence
+  `exemples/inventaire_video/` de Groma reste en 1.7.0 : il n'est pas régénéré par cette mission.
 * `importer_inventaire_video()` lit les trois colonnes de `arbres` et les douze de `placettes`, et lit
   sans erreur un GeoPackage 1.7.0 (colonnes absentes : `origine` inconnue, `objet` inventaire).
 * Une tige à `origine` vide est comptée `inconnue`, pas rejetée.
 * Les perches sont séparées des arbres d'inventaire.
-* Une placette `calibration_lidar` sans `cloturee_le`, ou avec `coupe_recente = 'oui'`, est signalée et
-  exclue de la calibration.
+* Une placette `calibration_lidar` sans `cloturee_le` (non close) est **exclue** de la calibration et
+  signalée ; il en va de même, signalée de même, avec `coupe_recente = 'oui'`.

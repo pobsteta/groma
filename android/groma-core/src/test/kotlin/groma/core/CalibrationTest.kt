@@ -198,4 +198,56 @@ class CalibrationTest {
         assertNotNull(SaisieArbre.controler("cepee_id", "x".repeat(41)))
         assertEquals(listOf("essence_arbre", "dbh_cm", "statut", "qualite"), SaisieArbre.CHAMPS, "les quatre champs historiques ne changent pas")
     }
+
+    // ---- bounds of the strata, refusal to send, list of trees to measure ---------------------------
+
+    @Test
+    fun bornesDesStratesQuartsDeHPot() {
+        val q = assertNotNull(Calibration.intervallesStrates(20.0, null))
+        assertEquals(listOf(0.0 to 5.0, 5.0 to 10.0, 10.0 to 15.0, 15.0 to 20.0), q.map { it.basM to it.hautM })
+        // h_pot_m wins over typed bounds.
+        assertEquals(5.0, Calibration.intervallesStrates(20.0, "1;2;3")!![0].hautM)
+    }
+
+    @Test
+    fun bornesDesStratesSaisiesQuandHPotEstVide() {
+        for (h in listOf(null, 0.0, Double.NaN)) {
+            val b = assertNotNull(Calibration.intervallesStrates(h, "7;14;21"), "h_pot_m=$h")
+            assertEquals(listOf(0.0 to 7.0, 7.0 to 14.0, 14.0 to 21.0, 21.0 to null), b.map { it.basM to it.hautM })
+        }
+        assertNull(Calibration.intervallesStrates(null, null))
+        assertNull(Calibration.intervallesStrates(null, ""))
+        assertNull(Calibration.intervallesStrates(null, "21;14;7"), "bornes non croissantes : inconnues")
+    }
+
+    @Test
+    fun envoiRefuseSurUneCalibrationNonCloseEtNomme() {
+        val m = assertNotNull(Calibration.refusEnvoi("P007", "calibration_lidar", null))
+        assertTrue("P007" in m && "non close" in m, m)
+        assertNotNull(Calibration.refusEnvoi("P007", "calibration_lidar", "  "))
+        assertNull(Calibration.refusEnvoi("P007", "calibration_lidar", "2026-12-02T08:00:00.000Z"))
+        assertNull(Calibration.refusEnvoi("P007", "inventaire", null))
+        assertNull(Calibration.refusEnvoi("P007", null, null), "un projet d'avant 1.8.0 n'est jamais refusé")
+    }
+
+    @Test
+    fun listeCompleteDesArbresAuCompasEnNumeros() {
+        // 27 trees: ranks 1, 6, 11, 16, 21, 26 -> 6 trees, all of them listed (no cut at 10).
+        val arbres = (1..27).map { ArbreCalibration("u$it", "$it", 30.0, 30.0, 5.0) }
+        val c = Calibration.controler(mapOf("objet" to "calibration_lidar"), "fix", true, arbres)
+        assertEquals(listOf("1", "6", "11", "16", "21", "26"), c.sousEchantillonNumeros)
+        // 60 trees with every one borderline: more than MAX_CITES numbers, none dropped.
+        val limites = (1..60).map { ArbreCalibration("v$it", "$it", 8.0, 8.0, 5.0) }
+        val c2 = Calibration.controler(mapOf("objet" to "calibration_lidar"), "fix", true, limites)
+        assertEquals((1..60).map { "$it" }, c2.sousEchantillonNumeros)
+        assertEquals(c2.sousEchantillon.size, c2.sousEchantillonNumeros.size)
+    }
+
+    @Test
+    fun saisieArbreSousPlacette() {
+        for (v in listOf("perches", "", null)) assertNull(SaisieArbre.controler("sous_placette", v), "sous_placette=$v")
+        assertNotNull(SaisieArbre.controler("sous_placette", "Perches"))
+        assertNotNull(SaisieArbre.controler("sous_placette", "gaules"))
+        assertTrue("sous_placette" in SaisieArbre.CHAMPS_CALIBRATION)
+    }
 }

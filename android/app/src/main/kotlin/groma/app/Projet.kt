@@ -154,6 +154,9 @@ class Projet(val dossier: File) {
         ouvrir().use { GeoPackage.modifierPlacette(SqliteAndroid(it), plotId, saisie) }
     }
 
+    /** Why the package of the plot must not be sent (a `calibration_lidar` plot not closed), null when it may ([GeoPackage.refusEnvoi]). */
+    fun refusEnvoi(plotId: String): String? = ouvrir().use { GeoPackage.refusEnvoi(SqliteAndroid(it), plotId) }
+
     /** Closes the calibration plot ([GeoPackage.clorePlacette]); IllegalStateException lists what is missing. */
     fun clorePlacette(plotId: String): ControleCalibration = ouvrir().use { GeoPackage.clorePlacette(SqliteAndroid(it), plotId) }
 
@@ -165,7 +168,10 @@ class Projet(val dossier: File) {
     fun ajouterArbre(plotId: String, azimut: Double, distanceM: Double, saisie: Map<String, String?>): String {
         val dbh = SaisieArbre.diametre(saisie["dbh_cm"]) ?: throw IllegalArgumentException("Le diamètre au compas est obligatoire.")
         return ouvrir().use {
-            GeoPackage.ajouterArbre(SqliteAndroid(it), plotId, azimut, distanceM, dbh, saisie["essence_arbre"], saisie["statut"], saisie["qualite"])
+            GeoPackage.ajouterArbre(
+                SqliteAndroid(it), plotId, azimut, distanceM, dbh, saisie["essence_arbre"], saisie["statut"], saisie["qualite"],
+                origine = saisie["origine"], cepeeId = saisie["cepee_id"], sousPlacette = saisie["sous_placette"],
+            )
         }
     }
 

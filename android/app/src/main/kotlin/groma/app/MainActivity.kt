@@ -34,6 +34,7 @@ import groma.app.gnss.ServiceGnssRtk
 import groma.app.gnss.SourcePosition
 import groma.app.ui.EcranCarte
 import groma.app.ui.EcranPlacette
+import groma.core.CleProjet
 import groma.core.ArbrePlacette
 import groma.core.EtatCalibration
 import groma.core.FilmCapture
@@ -205,7 +206,7 @@ class MainActivity : AppCompatActivity() {
                                             .also { ServicePartageQfield.demarrer(this@MainActivity) }
                                     },
                                     onClorePlacette = {
-                                        withContext(Dispatchers.IO) { ouvert.clorePlacette(plot); EnvoiTerrainWorker.apresEnregistrement(this@MainActivity, ouvert, plot); ouvert.etatCalibration(plot) }
+                                        withContext(Dispatchers.IO) { ouvert.clorePlacette(plot); Preferences.envoiPaquetEnAttente(this@MainActivity, ouvert.projetId, plot); EnvoiTerrainWorker.apresEnregistrement(this@MainActivity, ouvert, plot); ouvert.etatCalibration(plot) }
                                             .also { ServicePartageQfield.demarrer(this@MainActivity) }
                                     },
                                     onPlacer = { id, az, d, dbh, source ->
@@ -476,6 +477,21 @@ object Preferences {
     fun memoriserReglages(ctx: Context, r: Reglages) =
         prefs(ctx).edit().putString("serveur", r.serveur).putString("jeton", r.jeton).putBoolean("4g", r.envoi4g)
             .putString("theme", r.theme.name).putBoolean("plein_ecran", r.pleinEcran).putBoolean("film_capture", r.enregistrerFilm).apply()
+
+    private fun cleAttente(projetId: String, plotId: String) = "paquet_attente_" + CleProjet.chemin(projetId, plotId)
+
+    /** The package of a calibration plot not yet closed stays on the phone; remembered so that closing the plot sends it. */
+    fun attendreCloture(ctx: Context, projetId: String, plotId: String) =
+        prefs(ctx).edit().putBoolean(cleAttente(projetId, plotId), true).apply()
+
+    /** Closing a plot sends its package if it was held back ([attendreCloture]); once only. */
+    fun envoiPaquetEnAttente(ctx: Context, projetId: String, plotId: String) {
+        if (!prefs(ctx).getBoolean(cleAttente(projetId, plotId), false)) return
+        val paquet = File(ctx.getExternalFilesDir("paquets"), CleProjet.chemin(projetId, plotId, ".groma.zip"))
+        if (!paquet.exists()) return
+        planifierEnvoi(ctx, paquet, projetId, plotId)
+        prefs(ctx).edit().remove(cleAttente(projetId, plotId)).apply()
+    }
 
     fun planifierEnvoi(ctx: Context, paquet: File, projetId: String, plotId: String) {
         val p = prefs(ctx)

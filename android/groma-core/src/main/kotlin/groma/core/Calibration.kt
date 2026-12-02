@@ -29,6 +29,8 @@ data class ControleCalibration(
     val avertissements: List<String> = emptyList(),
     val limites: List<String> = emptyList(),
     val sousEchantillon: List<String> = emptyList(),
+    /** Numbers (`tree_id`, else `num_provisoire`) of [sousEchantillon], same order: what the operator reads on the plan. */
+    val sousEchantillonNumeros: List<String> = emptyList(),
 ) {
     val complet: Boolean get() = manques.isEmpty()
 }
@@ -44,10 +46,23 @@ data class EtatCalibration(
     val clotureeLe: String?,
     val controle: ControleCalibration,
     val rapport: RapportDiametres,
-)
+    /** `h_pot_m` (m), null when empty; the strata are its quarters. */
+    val hPotM: Double? = null,
+    /** `strate_bornes_m` as stored (« a;b;c »), null when empty; used when [hPotM] is empty. */
+    val strateBornesM: String? = null,
+    val perchesRelevees: Int? = null,
+    val rayonPerchesM: Double? = null,
+    val seuilPerchesCm: Double? = null,
+) {
+    /** The four strata with their bounds (m), null when neither [hPotM] nor [strateBornesM] says. */
+    val intervallesStrates: List<IntervalleStrate>? get() = Calibration.intervallesStrates(hPotM, strateBornesM)
+}
+
+/** Bounds of a stratum in metres: [hautM] null for the open top stratum (bounds typed by hand). */
+data class IntervalleStrate(val basM: Double, val hautM: Double?)
 
 object Calibration {
-    /** Wider values of the brief ("seuil + 2 à 3 cm", "moins de 0,5 m du rayon"): to be confirmed by Pascal. */
+    /** Wider values of the brief ("seuil + 2 à 3 cm", "moins de 0,5 m du rayon"), confirmed by Pascal on 2026-12-02. */
     const val MARGE_SEUIL_CM = 3.0
     const val MARGE_BORD_M = 0.5
     const val PAS_SOUS_ECHANTILLON = 5
@@ -55,11 +70,34 @@ object Calibration {
     val ORIGINES_DONNEES = setOf("franc_pied", "rejet")
     val ORIGINES = listOf("franc_pied", "rejet", "inconnue")
     val COUPES = listOf("non", "oui", "inconnu")
+    const val PERCHES = "perches"
+
+    /**
+     * Bounds of the four strata (brief 2026-11-30, § 3.2): the quarters of [hPotM] when it is given (> 0), else the
+     * three bounds typed as « a;b;c » ([SaisiePlacette.bornes]); null when neither gives them. Stratum 1 is the lowest.
+     */
+    fun intervallesStrates(hPotM: Double?, strateBornesM: String?): List<IntervalleStrate>? {
+        if (hPotM != null && hPotM.isFinite() && hPotM > 0) {
+            val q = hPotM / 4
+            return (0..3).map { IntervalleStrate(q * it, q * (it + 1)) }
+        }
+        val b = strateBornesM?.let { SaisiePlacette.bornes(it) } ?: return null
+        return listOf(IntervalleStrate(0.0, b[0]), IntervalleStrate(b[0], b[1]), IntervalleStrate(b[1], b[2]), IntervalleStrate(b[2], null))
+    }
+
+    /**
+     * Why the package of a plot must not leave the phone, or null when it may (decision of Pascal, 2026-12-02): a
+     * `calibration_lidar` plot that is not closed ([clotureeLe] blank). The message names the plot.
+     */
+    fun refusEnvoi(plotId: String, objet: String?, clotureeLe: String?): String? =
+        if (objet == "calibration_lidar" && clotureeLe.isNullOrBlank())
+            "Placette $plotId : calibration du LiDAR non close, envoi refusé. Clore la placette (écran de la placette) avant l'envoi."
+        else null
 
     /** Numbering order: numeric when numeric, numbers before text ("2" before "10"); same as [ArbrePlacette.ORDRE_NUMEROS]. */
     val ORDRE_NUMEROS: Comparator<String> = ArbrePlacette.ORDRE_NUMEROS
 
-    private fun estPerche(a: ArbreCalibration) = a.sousPlacette == "perches"
+    private fun estPerche(a: ArbreCalibration) = a.sousPlacette == PERCHES
 
     /** Trees of the main inventory in numbering order: no false positive, none still to verify, no pole, with a number. */
     fun arbresInventaire(arbres: List<ArbreCalibration>): List<ArbreCalibration> =
@@ -134,7 +172,7 @@ object Calibration {
             "oui" -> avert += "Coupe constatée depuis le vol LiDAR : placette exclue de la calibration."
             else -> if (vide(coupe) || coupe == "inconnu") avert += "Coupe récente non renseignée (coupe_recente)."
         }
-        return ControleCalibration(true, manques, avert, limites, echantillon)
+        return ControleCalibration(true, manques, avert, limites, echantillon, echantillon.map { nom(parUuid.getValue(it)) })
     }
 
     private fun vide(v: Any?) = v == null || (v is String && v.isBlank()) || (v is Double && v.isNaN())

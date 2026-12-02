@@ -176,4 +176,73 @@ class CalibrationGeoPackageTest {
         assertEquals(0, e.rapport.n)
         assertFailsWith<IllegalArgumentException> { GeoPackage.etatCalibration(db, "P999") }
     }
+
+    // ---- decisions of Pascal, 2026-12-02 ---------------------------------------------------------------
+
+    @Test
+    fun envoiDuPaquetRefuseTantQueLaPlacetteNEstPasCloseEtDitLaquelle() = exemple { db ->
+        assertNull(GeoPackage.refusEnvoi(db, P), "un projet 1.7.0 (inventaire) part")
+        assertNull(GeoPackage.refusEnvoi(db, "P999"), "placette inconnue : rien à dire")
+        GeoPackage.modifierPlacette(db, P, mapOf("objet" to "inventaire"))
+        assertNull(GeoPackage.refusEnvoi(db, P), "une placette d'inventaire part")
+        completer(db)
+        for (u in GeoPackage.controlerCalibration(db, P).sousEchantillon) GeoPackage.modifierArbre(db, u, mapOf("dbh_cm" to "30"))
+        val m = assertNotNull(GeoPackage.refusEnvoi(db, P), "complète mais pas close : refusée")
+        assertTrue(P in m, m)
+        GeoPackage.clorePlacette(db, P, "2026-12-02T08:00:00.000Z")
+        assertNull(GeoPackage.refusEnvoi(db, P))
+        GeoPackage.modifierArbre(db, uuidDe(db, "2"), mapOf("origine" to "rejet"))
+        assertNotNull(GeoPackage.refusEnvoi(db, P), "rouverte : refusée de nouveau")
+    }
+
+    @Test
+    fun etatCalibrationDitLesBornesLesPerchesEtLaListeDesArbresAuCompas() = exemple { db ->
+        GeoPackage.modifierPlacette(db, P, mapOf("objet" to "calibration_lidar", "strate_bornes_m" to "5;10;15", "perches_relevees" to "1", "rayon_perches_m" to "6", "seuil_perches_cm" to "2,5"))
+        var e = GeoPackage.etatCalibration(db, P)
+        assertNull(e.hPotM)
+        assertEquals("5;10;15", e.strateBornesM)
+        assertEquals(listOf(0.0 to 5.0, 5.0 to 10.0, 10.0 to 15.0, 15.0 to null), e.intervallesStrates!!.map { it.basM to it.hautM })
+        assertEquals(1, e.perchesRelevees); assertEquals(6.0, e.rayonPerchesM); assertEquals(2.5, e.seuilPerchesCm)
+        assertEquals(listOf("1", "6", "11", "16", "18"), e.controle.sousEchantillonNumeros)
+        // h_pot_m (read-only in Groma, given by typopeuplement) wins.
+        db.executer("UPDATE placettes SET h_pot_m = 24 WHERE plot_id = ?", listOf(P))
+        e = GeoPackage.etatCalibration(db, P)
+        assertEquals(24.0, e.hPotM)
+        assertEquals(6.0, e.intervallesStrates!![0].hautM)
+    }
+
+    @Test
+    fun uneChevilleDePerchesSortDuSousEchantillonEtVoyageAvecLesSaisies() = exemple { db ->
+        GeoPackage.modifierPlacette(db, P, mapOf("objet" to "calibration_lidar"))
+        val u6 = uuidDe(db, "6")
+        GeoPackage.modifierArbre(db, u6, mapOf("sous_placette" to "perches"))
+        assertEquals("perches", db.requete("SELECT sous_placette FROM arbres WHERE uuid = ?", listOf(u6)).single()["sous_placette"])
+        assertEquals("perches", ArbrePlacette.lire(db, P).single { it.uuid == u6 }.sousPlacette)
+        assertNull(ArbrePlacette.lire(db, P).single { it.uuid == uuidDe(db, "5") }.sousPlacette)
+        assertEquals("perches", GeoPackage.arbresSaisis(db).single { it["uuid"] == u6 }["sous_placette"])
+        // The pole leaves the main inventory: 17 trees remain, the draw restarts on 1-5, 7-18: ranks 1, 6, 11, 16 are trees 1, 7, 12, 17.
+        val c = GeoPackage.controlerCalibration(db, P)
+        assertTrue(u6 !in c.sousEchantillon)
+        assertEquals(listOf("1", "7", "12", "17", "18"), c.sousEchantillonNumeros)
+        GeoPackage.modifierArbre(db, u6, mapOf("sous_placette" to ""))
+        assertNull(db.requete("SELECT sous_placette FROM arbres WHERE uuid = ?", listOf(u6)).single()["sous_placette"])
+        assertTrue(u6 in GeoPackage.controlerCalibration(db, P).sousEchantillon)
+    }
+
+    @Test
+    fun ajouterArbreAvecOrigineCepeeEtPerche() = exemple { db ->
+        val u = GeoPackage.ajouterArbre(db, P, 90.0, 5.0, 30.0, origine = "rejet", cepeeId = " C9 ", sousPlacette = "perches")
+        val a = db.requete("SELECT origine, cepee_id, sous_placette, methode FROM arbres WHERE uuid = ?", listOf(u)).single()
+        assertEquals("rejet", a["origine"]); assertEquals("C9", a["cepee_id"]); assertEquals("perches", a["sous_placette"]); assertEquals("terrain", a["methode"])
+        val sans = GeoPackage.ajouterArbre(db, P, 100.0, 6.0, 25.0)
+        assertEquals("inconnue", db.requete("SELECT origine FROM arbres WHERE uuid = ?", listOf(sans)).single()["origine"], "origine non donnée : inconnue, jamais inventée")
+        assertFailsWith<IllegalArgumentException> { GeoPackage.ajouterArbre(db, P, 90.0, 5.0, 30.0, origine = "greffe") }
+        assertFailsWith<IllegalArgumentException> { GeoPackage.ajouterArbre(db, P, 90.0, 5.0, 30.0, sousPlacette = "gaules") }
+    }
+
+    @Test
+    fun ajouterArbreSansCalibrationNAjouteAucuneColonneSurUn170() = exemple { db ->
+        GeoPackage.ajouterArbre(db, P, 90.0, 5.0, 30.0)
+        assertFalse("origine" in colonnes(db, "arbres"))
+    }
 }

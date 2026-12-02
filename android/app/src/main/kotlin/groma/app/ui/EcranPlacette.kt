@@ -145,7 +145,8 @@ fun EcranPlacette(
     EcouteGnss()
     val releve = rememberReleveC0(
         ancien = { if (centreMesure) AncienC0(centreQualite, centreEcartM) else null },
-        enregistrer = onEnregistrerCentre,
+        // A new C0 can change the check (centre at RTK fix): read the state again.
+        enregistrer = { pid, c -> onEnregistrerCentre(pid, c).also { rafraichirCalibration() } },
     )
     DialoguesReleveC0(releve)
 
@@ -193,10 +194,11 @@ fun EcranPlacette(
                     onEnregistrer = { saisie -> if (saisie.isNotEmpty()) { arbres = onEnregistrerArbre(uuid, saisie); rafraichirCalibration() } },
                     onOuvrir = { fiche = it.uuid },
                     onFermer = { fiche = null },
-                    onSupprimer = if (a.ajoute) ({ arbres = onSupprimerArbre(uuid); fiche = null }) else null,
+                    onSupprimer = if (a.ajoute) ({ arbres = onSupprimerArbre(uuid); fiche = null; rafraichirCalibration() }) else null,
                     dossierProjet = dossierProjet,
                     plotId = plotId,
                     onNettoyerPhotos = onNettoyerPhotos,
+                    aMesurerAuCompas = calibration?.takeIf { it.applicable }?.controle?.sousEchantillon?.contains(uuid) == true,
                 )
             }
         }
@@ -207,6 +209,7 @@ fun EcranPlacette(
                 onEnregistrer = { saisie ->
                     val avant = arbres.map { it.uuid }.toSet()
                     arbres = onAjouterArbre(az, d, saisie)
+                    rafraichirCalibration() // the new tree counts in the check at once
                     ajout = false; azimutTexte = ""; distanceTexte = ""
                     // Mission 025: the tree now exists (A<n>): its full form (note, photos) opens at once,
                     // so no photo is ever named before the number is known.
