@@ -2,7 +2,7 @@
 
 [![ci](https://github.com/pobsteta/groma/actions/workflows/ci.yml/badge.svg)](https://github.com/pobsteta/groma/actions/workflows/ci.yml)
 [![licence](https://img.shields.io/badge/licence-GPL--3.0--or--later-blue)](LICENSE)
-[![release](https://img.shields.io/github/v/release/pobsteta/groma?include_prereleases&sort=semver)](https://github.com/pobsteta/groma/releases) ![Méthode](https://img.shields.io/badge/m%C3%A9thode-Imp%C3%A9ratrice-8d6e63)
+[![release](https://img.shields.io/github/v/release/pobsteta/groma?include_prereleases&sort=semver)](https://github.com/pobsteta/groma/releases) [![Méthode](https://img.shields.io/badge/m%C3%A9thode-Imp%C3%A9ratrice-8d6e63)](https://pobsteta.github.io/methode-imperatrice/)
 
 Inventaire forestier sur placette circulaire **par vidéo au smartphone**.
 Groma retrouve chaque arbre de la placette, estime son diamètre à 1,30 m,
