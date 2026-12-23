@@ -48,7 +48,7 @@ _Modèle de carte :_
 
 - [041b](missions/041b-vue-placette-epuree.md) · depuis le cycle 8 — dev (sonnet) : pas de « Relever C0 » en mode arbre, en-tête repliable
 - [042](missions/042-plan-cvat-houppiers.md) · après 041b — afficheur (sonnet) : relief CVAT, contours et sommets sur le plan de la placette
-- [039](missions/039-paquet-lidar-centre-releve.md) · après 038 — dev (opus) + testeur 039a : paquet avec MNT et houppiers autour du centre relevé, plan d'abord
+- [039](missions/039-paquet-lidar-centre-releve.md) · après 038 — dev (opus) : paquet avec MNT, CVAT découpé et houppiers dans un carré de 100 m (tampon de 50 m) autour du centre relevé. État : décision prise (2026-11-21), tests d’acceptation 039a en place (Kotlin exclu de la compilation, Python en xfail), code à faire
 - [040](missions/040-carte-cvat-houppiers.md) · après 042 — afficheur (sonnet) : couches CVAT, contours et sommets sur la carte
 
 
