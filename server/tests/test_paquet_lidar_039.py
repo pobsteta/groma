@@ -56,7 +56,7 @@ def test_paquet_du_kotlin_relu_par_ouvrir_et_charger_lidar(tmp_path):
         mnt, mnh, houppiers = _charger_lidar(p, tmp_path / "x")
         assert mnt is not None and mnh is None
         assert mnt.valeurs.shape == (200, 200) and mnt.res == pytest.approx(0.5)
-        assert mnt.x0 + 100 == pytest.approx(cx, abs=0.25 + 1e-9) and mnt.y0 - 100 == pytest.approx(cy, abs=0.25 + 1e-9)
+        assert mnt.x0 + 50 == pytest.approx(cx, abs=0.25 + 1e-9) and mnt.y0 - 50 == pytest.approx(cy, abs=0.25 + 1e-9)
         # Independent expectation: crowns whose top is in the square, plot_id NULL included (sqlite BETWEEN).
         c = sqlite3.connect(f"file:{EXEMPLE / 'inventaire_video.gpkg'}?mode=ro", uri=True)
         attendus = sorted(r[0] for r in c.execute(

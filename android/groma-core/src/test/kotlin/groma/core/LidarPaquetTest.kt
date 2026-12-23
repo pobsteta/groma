@@ -178,8 +178,8 @@ class LidarPaquetTest {
         val r = decouper(exemple, cx, cy)
         val g = grille(r)
         assertEquals(200, g.largeur); assertEquals(200, g.hauteur); assertEquals(0.5, g.res, 1e-12)
-        assertEquals(cx, g.x0 + 100.0, 0.25 + 1e-9, "centré en x à un demi-pixel près")
-        assertEquals(cy, g.y0 - 100.0, 0.25 + 1e-9, "centré en y à un demi-pixel près")
+        assertEquals(cx, g.x0 + 50.0, 0.25 + 1e-9, "centré en x à un demi-pixel près")
+        assertEquals(cy, g.y0 - 50.0, 0.25 + 1e-9, "centré en y à un demi-pixel près")
         assertTrue(925000.0 < g.x0, "le centre prévu (925000) est hors du carré")
         assertTrue(g.echantillonner(925000.0, 6700000.0).isNaN())
         assertEquals(plan(cx, cy), g.echantillonner(cx, cy), 0.02, "sol de l'exemple au centre relevé")
@@ -213,7 +213,7 @@ class LidarPaquetTest {
         val cx = 925150.3; val cy = 6700000.2
         val g = grille(decouper(exemple, cx, cy))
         assertEquals(200, g.largeur); assertEquals(200, g.hauteur)
-        assertEquals(cx, g.x0 + 100.0, 0.5 + 1e-9); assertEquals(cy, g.y0 - 100.0, 0.5 + 1e-9)
+        assertEquals(cx, g.x0 + 50.0, 0.5 + 1e-9); assertEquals(cy, g.y0 - 50.0, 0.5 + 1e-9)
         assertEquals(0.0, alignee(g.x0, 924000.0, 0.5), 1e-9, "alignée sur la grille des dalles")
         assertEquals(0.0, alignee(g.y0, 6700000.0, 0.5), 1e-9)
     }
@@ -297,6 +297,8 @@ class LidarPaquetTest {
     /** Project 1.7.0 whose crowns have unique ids (9000 + fid) and tops far away, to be placed by hand. */
     private fun base170(): Pair<Connection, SqliteJdbc> {
         val cx = ouvrir(gpkg170); val db = SqliteJdbc(cx)
+        // Triggers of the GeoPackage call ST_IsEmpty, absent from sqlite-jdbc: removed before the UPDATE, as PlanCouchesTest does.
+        db.requete("SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'houppiers'").forEach { db.executer("DROP TRIGGER \"${it["name"]}\"") }
         db.executer("UPDATE houppiers SET houppier_id = fid + 9000, x_sommet = 1000.0, y_sommet = 1000.0", listOf())
         return cx to db
     }
