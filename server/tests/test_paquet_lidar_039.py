@@ -22,9 +22,6 @@ import pytest
 from groma_server.chaine import ConfigChaine, _charger_lidar, traiter_paquet
 from groma_server.paquet import Centre, Lidar, Manifeste, Paquet, ecrire_paquet
 
-# 039 : tampon de 50 m non encore codé (Lidar.remarque absent du schéma du paquet) ; strict : devient rouge dès que 039 le code, alors retirer la marque.
-XFAIL_039 = pytest.mark.xfail(reason="039 : tampon de 50 m non encore codé", strict=True)
-
 RACINE = Path(__file__).resolve().parents[2]
 EXEMPLE = RACINE / "exemples" / "inventaire_video"
 KOTLIN = RACINE / "android" / "groma-core" / "build" / "lidar-039a"
@@ -141,7 +138,6 @@ def _paquet_avec_remarque(paquet_synthetique, tmp_path, remarque):
     return ecrire_paquet(tmp_path / "remarque.groma.zip", m, fichiers)
 
 
-@XFAIL_039
 def test_remarque_lidar_dans_les_alertes_du_rapport(paquet_synthetique, tmp_path):
     texte = "Ni dalle MNT ni raster de placette ne couvrent le centre relevé : sol reconstruit."
     chemin = _paquet_avec_remarque(paquet_synthetique, tmp_path, texte)
@@ -174,7 +170,6 @@ def _ouvrir_manifeste(tmp_path, d: dict) -> Paquet:
     return Paquet.ouvrir(chemin)
 
 
-@XFAIL_039
 def test_manifeste_sans_cle_lidar_accepte(tmp_path):
     d = _manifeste_json()
     del d["lidar"]
@@ -184,14 +179,12 @@ def test_manifeste_sans_cle_lidar_accepte(tmp_path):
     p.fermer()
 
 
-@XFAIL_039
 def test_manifeste_lidar_sans_remarque_accepte(tmp_path):
     p = _ouvrir_manifeste(tmp_path, _manifeste_json(mnt="lidar/mnt.tif", houppiers="lidar/houppiers.geojson"))
     assert p.manifeste.lidar.mnt == "lidar/mnt.tif" and p.manifeste.lidar.remarque is None
     p.fermer()
 
 
-@XFAIL_039
 def test_manifeste_lidar_avec_decoupe_et_remarque_accepte(tmp_path):
     p = _ouvrir_manifeste(tmp_path, _manifeste_json(
         mnt="lidar/mnt.tif", cvat="lidar/cvat.tif", decoupe={"x": 925150.0, "y": 6700000.0, "demi_cote_m": 50.0, "source_mnt": "dalles"},
@@ -200,7 +193,6 @@ def test_manifeste_lidar_avec_decoupe_et_remarque_accepte(tmp_path):
     p.fermer()
 
 
-@XFAIL_039
 def test_remarque_sans_fichier_lidar_ne_casse_pas_la_lecture(tmp_path):
     p = _ouvrir_manifeste(tmp_path, _manifeste_json(remarque="Ni dalle MNT ni raster de placette ne couvrent le centre relevé : sol reconstruit."))
     assert p.manifeste.lidar.mnt is None

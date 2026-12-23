@@ -90,6 +90,19 @@ object GeoTiff {
         return Grille(largeur, hauteur, x0, y0, echelle[0], valeurs)
     }
 
+    /**
+     * Writes [g] as the `rasters.format` GeoTIFF: little-endian, one band Float32, strips, DEFLATE without
+     * predictor, nodata -9999 (NaN is written as -9999), EPSG:2154. Read back by [lire] and by rasterio.
+     */
+    fun ecrire(g: Grille): ByteArray {
+        val brut = ByteBuffer.allocate(g.valeurs.size * 4).order(ByteOrder.LITTLE_ENDIAN)
+        for (v in g.valeurs) brut.putFloat(if (v.isNaN()) -9999f else v)
+        return EcritureTiff.ecrire(g.largeur, g.hauteur, 32, 3, g.x0, g.y0, g.res, "-9999", brut.array())
+    }
+
+    /** Writes one Byte band (CVAT relief, `rasters.cvat`): same layout as [ecrire], nodata 0. */
+    fun ecrireOctets(g: GrilleOctets): ByteArray = EcritureTiff.ecrire(g.largeur, g.hauteur, 8, 1, g.x0, g.y0, g.res, "0", g.octets)
+
     internal fun inflate(bloc: ByteArray): ByteArray {
         val inf = Inflater()
         inf.setInput(bloc)

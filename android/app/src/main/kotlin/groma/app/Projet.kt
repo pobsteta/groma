@@ -215,6 +215,23 @@ class Projet(val dossier: File) {
         return CouchesPlan(relief, houppiers)
     }
 
+    /**
+     * LiDAR carried by the package (mission 039): clipped around the surveyed centre of [p] (planned centre when
+     * none), GeoPackage read-only. Never throws; the duration goes to logcat.
+     */
+    fun lidar(plotId: String, p: ParametresPlacette): groma.core.ResultatLidar {
+        val t0 = System.nanoTime()
+        val r = try {
+            SQLiteDatabase.openDatabase(gpkg.path, null, SQLiteDatabase.OPEN_READONLY).use {
+                groma.core.LidarPaquet.decouper(dossier, SqliteAndroid(it), plotId, p.centreX, p.centreY, p.rayonM)
+            }
+        } catch (e: Exception) {
+            groma.core.ResultatLidar(emptyMap(), mapOf("remarque" to "Découpe du LiDAR impossible : ${e.message ?: e.javaClass.simpleName}"))
+        }
+        android.util.Log.i("GromaLidar", "découpe LiDAR ${(System.nanoTime() - t0) / 1_000_000} ms, ${r.fichiers.keys}")
+        return r
+    }
+
     fun mnt(plotId: String): Grille? = raster("${plotId}_mnt.tif")
     fun mnh(plotId: String): Grille? = raster("${plotId}_mnh.tif")
 

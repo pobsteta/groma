@@ -70,11 +70,14 @@ class EnregistreurPaquet(private val dossier: File, private val projetId: String
         detectionsCibles.put(JSONObject().put("image", image).put("id_cible", idCible).put("u", u).put("v", v))
     }
 
-    fun terminer(manifesteBase: JSONObject, sortie: File): File {
+    /** [lidar] (mission 039): MNT, CVAT relief and crowns clipped around the surveyed centre, declared under `lidar` in the manifest. */
+    fun terminer(manifesteBase: JSONObject, sortie: File, lidar: groma.core.ResultatLidar? = null): File {
         val m = manifesteBase.put("format", "groma-paquet").put("version", 1).put("projet_id", projetId).put("plot_id", plotId)
             .put("images", images).put("detections_cibles", detectionsCibles)
+        if (lidar != null && lidar.manifeste.isNotEmpty()) m.put("lidar", JSONObject(lidar.manifeste.filterValues { it != null }.mapValues { (_, v) -> if (v is Map<*, *>) JSONObject(v) else v }))
         ZipOutputStream(sortie.outputStream().buffered()).use { z ->
             z.putNextEntry(ZipEntry("manifest.json")); z.write(m.toString().toByteArray()); z.closeEntry()
+            lidar?.fichiers?.forEach { (chemin, octets) -> z.putNextEntry(ZipEntry(chemin)); z.write(octets); z.closeEntry() }
             dossier.walkTopDown().filter { it.isFile }.forEach { f ->
                 z.putNextEntry(ZipEntry(f.relativeTo(dossier).path)); f.inputStream().use { it.copyTo(z) }; z.closeEntry()
             }
