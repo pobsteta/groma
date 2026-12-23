@@ -45,10 +45,3 @@ tasks.test {
     useJUnitPlatform()
     systemProperty("groma.racine", rootProject.projectDir.parentFile.absolutePath)
 }
-
-// 039 : tampon de 50 m non encore codé. LidarPaquetTest (tests d'acceptation 039a) référence
-// LidarPaquet/ResultatLidar, absents de main : le fichier ne compile pas et casserait tous les tests
-// du module. Exclu de la compilation tant que 039 n'est pas codé ; retirer cette ligne avec 039.
-sourceSets.test {
-    kotlin.exclude("**/LidarPaquetTest.kt")
-}

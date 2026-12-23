@@ -366,7 +366,9 @@ class CaptureActivity : AppCompatActivity(), GLSurfaceView.Renderer {
                         File(dossier, FilmCapture.nomPaquetRejeu(plotId, dossier.list().orEmpty().toSet(), horodatage))
                     } else File(getExternalFilesDir("paquets"), CleProjet.chemin(projet.projetId, plotId, ".groma.zip"))
                     sortie.parentFile!!.mkdirs()
-                    val paquet = enregistreur.terminer(manifeste(p), sortie)
+                    // Mission 039: LiDAR clipped around the surveyed centre; a failure only costs the `lidar/` folder.
+                    val lidar = runCatching { projet.lidar(plotId, p) }.getOrNull()
+                    val paquet = enregistreur.terminer(manifeste(p), sortie, lidar)
                     if (rejeu) getString(R.string.rejeu_paquet, paquet.name)
                     else {
                         // Decision of Pascal, 2026-12-02: a calibration plot not closed does not leave the phone. The package

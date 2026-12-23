@@ -278,6 +278,8 @@ def construire_rapport(paquet, geo, cibles, retenue, resultats, mnt, mnh, houppi
         alertes.append(f"Résidu d'orientation élevé ({geo.rmse_azimut_deg:.1f}°) entre les cibles.")
     if retenue.sol.source == "mnt" and retenue.sol.dispersion_mnt_m is not None and retenue.sol.dispersion_mnt_m > cfg.tolerance_calage_m:
         alertes.append(f"Sol reconstruit et MNT divergent (dispersion {retenue.sol.dispersion_mnt_m:.2f} m).")
+    if m.lidar.remarque:
+        alertes.append(f"LiDAR : {m.lidar.remarque}")
 
     images = m.images
     fermeture = None

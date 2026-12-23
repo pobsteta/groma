@@ -7,6 +7,7 @@ Layout::
     profondeurs/000000.u16     ARCore depth, uint16 little endian, millimetres
     confiances/000000.u8       ARCore depth confidence (0-255), optional
     lidar/mnt.tif, lidar/mnh.tif, lidar/houppiers.geojson   optional
+    lidar/cvat.tif   optional (CVAT relief clip, display only; mission 039)
 
 Frames and poses follow ARCore conventions: ``pose`` is the 4x4
 world_from_camera matrix (row major), world frame Y up (gravity), camera
@@ -95,6 +96,11 @@ class Lidar(BaseModel):
     mnt: str | None = None
     mnh: str | None = None
     houppiers: str | None = None
+    # Mission 039: clip of the CVAT relief (display only, ignored by the computation), where the clip is
+    # centred (`decoupe`), and why something is missing or partial. All optional: older packages stay readable.
+    cvat: str | None = None
+    decoupe: dict | None = None
+    remarque: str | None = None
 
 
 class Manifeste(BaseModel):
