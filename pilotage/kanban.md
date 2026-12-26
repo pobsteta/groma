@@ -49,11 +49,12 @@ _Modèle de carte :_
 - [041b](missions/041b-vue-placette-epuree.md) · depuis le cycle 8 — dev (sonnet) : pas de « Relever C0 » en mode arbre, en-tête repliable
 - [042](missions/042-plan-cvat-houppiers.md) · après 041b — afficheur (sonnet) : relief CVAT, contours et sommets sur le plan de la placette
 - [039](missions/039-paquet-lidar-centre-releve.md) · après 038 — dev (opus) : paquet avec MNT, CVAT découpé et houppiers dans un carré de 100 m (tampon de 50 m) autour du centre relevé. État : **livrée** (mission 349, PR à fusionner) : code Kotlin et serveur écrit, exclusion et xfail retirés ; 5 tests de 039a restent rouges par défaut de test (voir la PR : `x0 + 100` au lieu de `x0 + 50`, triggers GeoPackage non retirés dans `base170`)
-- [043](missions/043-revoir-capture.md) · depuis le cycle 8 — afficheur (opus) : revoir la capture avec les arbres détectés en surimpression, plan court d'abord. Lien avec la 045 (PR #133, ouverte) : même besoin (images du paquet + arbres en surimpression, lecture seule) ; la 045 le réalise et remplace la 043 si #133 est fusionnée ; à clore alors, sinon la 043 reste valable
 - [040](missions/040-carte-cvat-houppiers.md) · après 042 — afficheur (sonnet) : couches CVAT, contours et sommets sur la carte
 
 
 ## Terminé
+
+- [045](missions/045-arbres-sur-images.md) · mission 351 — reprise de la PR #133 sur main (schéma 1.8.0, paquet LiDAR) : voir les images de la capture avec les arbres en surimpression ; **043 close**, réalisée par la 045
 
 - [037a](missions/037a-test-schema-1-7.md) + [037](missions/037-schema-1-7-foret.md) · depuis le cycle 8
   - Homme : testeur (sonnet) puis dev (opus), prendre ; une seule PR

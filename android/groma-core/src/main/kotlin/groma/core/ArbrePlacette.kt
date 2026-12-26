@@ -28,6 +28,8 @@ data class ArbrePlacette(
     val cepeeId: String? = null,
     /** `perches` for a tree of the pole sub-plot (schema 1.8.0), null for the main inventory. */
     val sousPlacette: String? = null,
+    /** True for a detection marked as false positive (only read on request, mission 045: images screen). */
+    val fauxPositif: Boolean = false,
 ) {
     companion object {
         /** Pastille radius bounds (dp) and the diameters they correspond to (Marculus: 7.5 to 80 cm). */
@@ -55,14 +57,19 @@ data class ArbrePlacette(
 
         /** Trees of [plotId] without the false positives, by number; rows with no uuid, number or position are left out. */
         fun lire(db: BaseSqlite, plotId: String): List<ArbrePlacette> =
-            lirePlacette(db, plotId)
+            lirePlacette(db, plotId, false)
 
-        private fun lirePlacette(db: BaseSqlite, plotId: String): List<ArbrePlacette> {
+        /** Same as [lire], the false positives kept and flagged ([ArbrePlacette.fauxPositif]) when [avecFauxPositifs]. */
+        fun lire(db: BaseSqlite, plotId: String, avecFauxPositifs: Boolean): List<ArbrePlacette> =
+            lirePlacette(db, plotId, avecFauxPositifs)
+
+        private fun lirePlacette(db: BaseSqlite, plotId: String, avecFauxPositifs: Boolean): List<ArbrePlacette> {
             val estimes = db.requete("SELECT uuid, dbh_cm FROM detections WHERE plot_id = ?", listOf(plotId))
                 .associate { it["uuid"] as? String to (it["dbh_cm"] as? Number)?.toDouble() }
             return GeoPackage.lirePoints(db, "arbres", plotId).mapNotNull { r ->
                 val uuid = r["uuid"] as? String ?: return@mapNotNull null
-                if (r["etat_detection"] == "faux_positif") return@mapNotNull null
+                val faux = r["etat_detection"] == "faux_positif"
+                if (faux && !avecFauxPositifs) return@mapNotNull null
                 val x = r["x"] as? Double ?: return@mapNotNull null
                 val y = r["y"] as? Double ?: return@mapNotNull null
                 val numero = (r["tree_id"] as? String)?.takeIf { it.isNotBlank() }
@@ -79,6 +86,7 @@ data class ArbrePlacette(
                     origine = (r["origine"] as? String)?.takeIf { it in Calibration.ORIGINES_DONNEES },
                     cepeeId = (r["cepee_id"] as? String)?.takeIf { it.isNotBlank() },
                     sousPlacette = (r["sous_placette"] as? String)?.takeIf { it == Calibration.PERCHES },
+                    fauxPositif = faux,
                 )
             }.sortedWith(compareBy(ORDRE_NUMEROS) { it.numero })
         }
