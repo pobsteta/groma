@@ -1,5 +1,26 @@
 # Changelog
 
+## [2026.12.1](https://github.com/pobsteta/groma/compare/v2026.11.12...v2026.12.1) (2026-12-26)
+
+
+### Nouveautés
+
+* **app:** voir les images de la capture avec les arbres en surimpression (mission 045) ([#142](https://github.com/pobsteta/groma/issues/142)) ([e189add](https://github.com/pobsteta/groma/commit/e189add8fe56acce04e7e1f048a10dde0b81a597))
+* **core:** placettes de calibration du LiDAR, schéma 1.8.0 ([#137](https://github.com/pobsteta/groma/issues/137)) ([f709d7d](https://github.com/pobsteta/groma/commit/f709d7dcb140813cdb5ba9c5a1771c6075b88098))
+* **exemples:** exemple réel P067 de Marsannay en 1.7.0, avec relief CVAT (mission 044) ([#128](https://github.com/pobsteta/groma/issues/128)) ([8aad4f8](https://github.com/pobsteta/groma/commit/8aad4f8eef63215a525769ff147f33f88d6d7a07))
+* **exemples:** P067 de nouveau centrée sur le C0 mesuré, le terrain fait foi (mission 044) ([#132](https://github.com/pobsteta/groma/issues/132)) ([b654fc5](https://github.com/pobsteta/groma/commit/b654fc549c62a5d723879cd8d8bc0f3aadb26d43))
+* **exemples:** relevé de P067 déplacé sur le centre prévu de la placette (mission 044) ([#130](https://github.com/pobsteta/groma/issues/130)) ([a17b7f7](https://github.com/pobsteta/groma/commit/a17b7f7b4160d0b419b838ead73bed7b27d42157))
+* **lidar:** paquet LiDAR autour du centre relevé, tampon de 50 m (mission 349) ([#141](https://github.com/pobsteta/groma/issues/141)) ([96ee0e1](https://github.com/pobsteta/groma/commit/96ee0e11b10eb87d2beebd7f0fddcb37650bfecc))
+
+
+### Documentation
+
+* badge méthode cliquable vers le site de la méthode ([#139](https://github.com/pobsteta/groma/issues/139)) ([8562a83](https://github.com/pobsteta/groma/commit/8562a8384e0a7be4d735ca3c7dfa5ee00519dcff))
+* badge méthode Impératrice ([#138](https://github.com/pobsteta/groma/issues/138)) ([b3bac50](https://github.com/pobsteta/groma/commit/b3bac508977f61fb4716061a8abf6c16b6b198d7))
+* **brief:** brief de Groma rempli avec Pascal et critiqué ([#134](https://github.com/pobsteta/groma/issues/134)) ([c9945b3](https://github.com/pobsteta/groma/commit/c9945b39b0e6ae73c48b85a46ae9eb1118edcab0))
+* **briefs:** brief placettes de calibration LiDAR (origine des tiges, couvert des strates, perches) ([#135](https://github.com/pobsteta/groma/issues/135)) ([738d731](https://github.com/pobsteta/groma/commit/738d7315da1228a6c59d376961601f5b377e3cb8))
+* **briefs:** recaler P067 du plan d'échantillonnage sur son centre mesuré ([#131](https://github.com/pobsteta/groma/issues/131)) ([a634d78](https://github.com/pobsteta/groma/commit/a634d78495b6b5e3d7b6493d305bd34aeceea872))
+
 ## [2026.11.12](https://github.com/pobsteta/groma/compare/v2026.11.11...v2026.11.12) (2026-11-21)
 
 
