@@ -3,10 +3,10 @@ plugins {
     kotlin("plugin.compose")
 }
 
-// Single project version (calendar YYYY.M.N), bumped by release-please.
-// versionCode is derived from it (YYYY*10000 + M*100 + N, N < 100) so every
-// release is monotonic, including after the former 0.x versions.
-val versionGroma = "2026.12.1" // x-release-please-version
+// Copy of the root VERSION file (.github/scripts/version.py set), AAAA.M.N or
+// AAAA.M.N.9000 between releases. versionCode = YYYY*10000 + M*100 + N (N < 100):
+// the .9000 suffix is ignored, so a development build keeps the code of N.
+val versionGroma = "2026.12.1.9000"
 val codeVersionGroma = versionGroma.split(".").map(String::toInt).let { (ma, mi, pa) -> ma * 10000 + mi * 100 + pa }
 
 // Release signing from the environment (CI secrets); without it the release

@@ -1,162 +1,80 @@
 name: release
 
-# Calendar versioning YYYY.M.N, as in nemeton: year and month (no leading
-# zero) of the day the release PR is updated, N restarting at 1 each month.
-# release-please keeps the release PR and CHANGELOG.md; the version itself is
-# computed here from the existing tags and passed as `release-as`.
-# On every push to main: (1) create the release of a merged release PR;
-# (2) if releasable commits (feat, fix, perf, revert, breaking) follow the
-# last tag, open or update the release PR with the next calendar version.
+# Versions AAAA.M.N comme nemeton (mission 400). Une fusion ne publie rien tant que VERSION porte
+# .9000. Publier = fusionner une PR qui pose la version stable et son entrée dans CHANGELOG.md :
+# après la CI VERTE de ce commit, le tag vAAAA.M.N et la release partent seuls, une seule fois.
+# En cas d'échec : « Re-run failed jobs ».
+# Un workflow_run ne s'exécute que si ce fichier est sur la branche par défaut (main).
 on:
-  push:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
     branches: [main]
-  workflow_dispatch:
 
 permissions:
   contents: write
-  pull-requests: write
   packages: write
 
+# Un groupe par commit : aucune publication en attente n'est annulée par la fusion suivante.
+concurrency:
+  group: release-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
 jobs:
-  release-please:
+  decider:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
     outputs:
-      created: ${{ steps.rp.outputs.release_created }}
-      tag: ${{ steps.rp.outputs.tag_name }}
-      version: ${{ steps.rp.outputs.version }}
+      publish: ${{ steps.d.outputs.publish }}
+      version: ${{ steps.d.outputs.version }}
+      tag: v${{ steps.d.outputs.version }}
+      sha: ${{ github.event.workflow_run.head_sha }}
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0
-      # (1) Release of a merged release PR (tag vYYYY.M.N + GitHub release).
-      - uses: googleapis/release-please-action@v5
-        id: rp
-        with:
-          # A PAT lets CI run on the release PR (PRs opened with GITHUB_TOKEN
-          # do not trigger workflows); falls back to GITHUB_TOKEN.
-          token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
-          config-file: release-please-config.json
-          manifest-file: .release-please-manifest.json
-          skip-github-pull-request: true
-      - name: Version calendaire suivante
-        id: cal
-        run: python3 .github/scripts/version_calendaire.py >> "$GITHUB_OUTPUT"
-      # (2) Release PR with the calendar version, only when there is something to release.
-      # The action ignores its `release-as` input with a manifest config, so the
-      # CLI is used here (same major version as the one bundled in the action).
-      - uses: actions/setup-node@v7
-        if: steps.cal.outputs.publiable == 'true'
-        with:
-          node-version: "24"
-      - name: PR de publication ${{ steps.cal.outputs.version }}
-        if: steps.cal.outputs.publiable == 'true'
+      - id: d
         env:
-          TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
-        run: >-
-          npx --yes release-please@17 release-pr
-          --token="$TOKEN"
-          --repo-url="${{ github.repository }}"
-          --target-branch=main
-          --config-file=release-please-config.json
-          --manifest-file=.release-please-manifest.json
-          --release-as="${{ steps.cal.outputs.version }}"
-
-  tests:
-    needs: release-please
-    if: needs.release-please.outputs.created == 'true'
-    uses: ./.github/workflows/ci.yml
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          released=""
+          if gh release view "v$(cat VERSION)" >/dev/null 2>&1; then released=--released; fi
+          python3 .github/scripts/version.py decide $released >> "$GITHUB_OUTPUT"
 
   python-dist:
-    needs: [release-please, tests]
+    needs: decider
+    if: needs.decider.outputs.publish == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ needs.release-please.outputs.tag }}
+          ref: ${{ needs.decider.outputs.sha }}
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: pip install build
       - run: python -m build core --outdir dist && python -m build server --outdir dist
-      - run: gh release upload "${{ needs.release-please.outputs.tag }}" dist/* --clobber
-        env:
-          GH_TOKEN: ${{ github.token }}
-
-  docker:
-    needs: [release-please, tests]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
+      - uses: actions/upload-artifact@v7
         with:
-          ref: ${{ needs.release-please.outputs.tag }}
-      - uses: docker/setup-buildx-action@v4
-      - uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - id: meta
-        uses: docker/metadata-action@v6
-        with:
-          images: ghcr.io/${{ github.repository_owner }}/groma-server
-          tags: |
-            type=semver,pattern={{version}},value=${{ needs.release-please.outputs.version }}
-            type=semver,pattern={{major}}.{{minor}},value=${{ needs.release-please.outputs.version }}
-            type=raw,value=latest
-      - uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: server/Dockerfile
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-
-  docker-gpu:
-    needs: [release-please, tests]
-    runs-on: ubuntu-latest
-    # Heavy (CUDA, PyTorch) and not yet run on a GPU: never block a release on it.
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ needs.release-please.outputs.tag }}
-      - name: Place disque
-        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h /
-      - uses: docker/setup-buildx-action@v4
-      - uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - id: meta
-        uses: docker/metadata-action@v6
-        with:
-          images: ghcr.io/${{ github.repository_owner }}/groma-worker-gpu
-          tags: |
-            type=semver,pattern={{version}},value=${{ needs.release-please.outputs.version }}
-            type=semver,pattern={{major}}.{{minor}},value=${{ needs.release-please.outputs.version }}
-            type=raw,value=latest
-      - uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: server/Dockerfile.gpu
-          push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          name: release-python
+          path: dist/*
+          if-no-files-found: error
 
   # Essai de fumée (mission 026, calqué sur Surculus ADR 0011) : le code d'écriture de groma-core joué sur le SQLite
   # d'Android, sur un émulateur x86_64 (API 34), avec le type de build `fumee` (copie de la release, identifiant
   # suffixé .fumee). Seulement à la release, pas à chaque PR. x86_64 seulement : le chemin ARM est essayé sur téléphone.
   # Le job `android` en dépend : s'il échoue, l'APK n'est pas publié (le job `android` reste, lui, non bloquant).
   fumee:
-    needs: [release-please, tests]
+    needs: decider
+    if: needs.decider.outputs.publish == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ needs.release-please.outputs.tag }}
+          ref: ${{ needs.decider.outputs.sha }}
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -184,14 +102,14 @@ jobs:
           script: gradle :app:connectedFumeeAndroidTest -PabiFumee=x86_64
 
   android:
-    needs: [release-please, tests, fumee]
+    needs: [decider, fumee]
     runs-on: ubuntu-latest
     # The app is not field-tested yet: never block a release on it.
     continue-on-error: true
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ needs.release-please.outputs.tag }}
+          ref: ${{ needs.decider.outputs.sha }}
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -199,24 +117,131 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "9.8.1"
-      - name: APK signé (si le keystore est configuré) ou APK de debug
+      - name: APK signée (jamais d'APK de debug dans une release)
         working-directory: android
         env:
           KEYSTORE_B64: ${{ secrets.GROMA_KEYSTORE_BASE64 }}
           GROMA_KEYSTORE_PASSWORD: ${{ secrets.GROMA_KEYSTORE_PASSWORD }}
           GROMA_KEY_ALIAS: ${{ secrets.GROMA_KEY_ALIAS }}
           GROMA_KEY_PASSWORD: ${{ secrets.GROMA_KEY_PASSWORD }}
-          VERSION: ${{ needs.release-please.outputs.version }}
+          VERSION: ${{ needs.decider.outputs.version }}
         run: |
-          mkdir -p ../dist
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/groma.jks"
-            GROMA_KEYSTORE="$RUNNER_TEMP/groma.jks" gradle :app:assembleRelease
-            cp app/build/outputs/apk/release/app-release.apk "../dist/groma-$VERSION.apk"
-          else
-            gradle :app:assembleDebug
-            cp app/build/outputs/apk/debug/app-debug.apk "../dist/groma-$VERSION-debug.apk"
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::error::Clé de signature Android absente (secrets GROMA_KEY*) : aucune APK jointe à la release."
+            exit 1
           fi
-      - run: gh release upload "${{ needs.release-please.outputs.tag }}" dist/*.apk --clobber
+          mkdir -p ../dist
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/groma.jks"
+          GROMA_KEYSTORE="$RUNNER_TEMP/groma.jks" gradle :app:assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "../dist/groma-$VERSION.apk"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-apk
+          path: dist/*.apk
+          if-no-files-found: error
+
+  publier:
+    needs: [decider, python-dist, fumee, android]
+    # L'APK ne bloque jamais la release (essai de fumée ou build en échec : release sans APK).
+    if: ${{ !cancelled() && needs.decider.outputs.publish == 'true' && needs.python-dist.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.decider.outputs.sha }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+      # Les constructions sont longues : on revérifie tag et release juste avant de publier.
+      - name: Poser le tag et créer la release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.decider.outputs.tag }}
+        run: |
+          git fetch --tags origin
+          # Release déjà là (relance) : on complète ses fichiers si son tag est sur ce commit.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            if git tag --points-at HEAD | grep -qx "$TAG"; then
+              gh release upload "$TAG" dist/* --clobber
+              exit 0
+            fi
+            echo "::warning::$TAG est publiée depuis un autre commit"
+            exit 1
+          fi
+          decision=$(python3 .github/scripts/version.py decide)
+          grep -qx publish=true <<<"$decision" || { echo "::warning::$TAG n'est plus à publier"; exit 1; }
+          python3 .github/scripts/version.py notes > "$RUNNER_TEMP/notes.md"
+          if ! git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+            git tag "$TAG"
+            git push origin "refs/tags/$TAG"
+          fi
+          gh release create "$TAG" dist/* --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+
+  docker:
+    needs: [decider, publier]
+    if: ${{ !cancelled() && needs.publier.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.decider.outputs.sha }}
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/groma-server
+          tags: |
+            type=semver,pattern={{version}},value=${{ needs.decider.outputs.version }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ needs.decider.outputs.version }}
+            type=raw,value=latest
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: server/Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  docker-gpu:
+    needs: [decider, publier]
+    if: ${{ !cancelled() && needs.publier.result == 'success' }}
+    runs-on: ubuntu-latest
+    # Heavy (CUDA, PyTorch) and not yet run on a GPU: never block a release on it.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.decider.outputs.sha }}
+      - name: Place disque
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h /
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/groma-worker-gpu
+          tags: |
+            type=semver,pattern={{version}},value=${{ needs.decider.outputs.version }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ needs.decider.outputs.version }}
+            type=raw,value=latest
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: server/Dockerfile.gpu
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
