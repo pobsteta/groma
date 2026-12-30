@@ -70,6 +70,11 @@ def decide(
         if tag_on_head:
             return Decision(True, f"{tag} posé sans release : on la crée")
         return Decision(False, f"{tag} désigne un autre commit et n'a pas de release", True)
+    calendar = [
+        tuple(map(int, m.groups())) for t in tags if (m := re.fullmatch(r"v(\d{4})\.(\d+)\.(\d+)", t))
+    ]
+    if calendar and (year, month, number) <= (top := max(calendar)):
+        raise ValueError(f"version {version} : pas supérieure à v{'.'.join(map(str, top))}")
     pattern = re.compile(rf"v{year}\.{month}\.(\d+)")
     last = max((int(m[1]) for t in tags if (m := pattern.fullmatch(t))), default=0)
     if number != last + 1:

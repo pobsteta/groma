@@ -129,9 +129,10 @@ Entre deux versions, il porte `AAAA.M.N.9000` (`N` = dernière publiée) et
 1. PR : `python3 .github/scripts/version.py set AAAA.M.N`, plus l'entrée
    `## AAAA.M.N` en tête de `CHANGELOG.md` (elle devient le texte de la release).
 2. La fusionner : après la CI verte, `.github/workflows/release.yml` pose le
-   tag, crée la release (wheels, sdist, APK signée ou de debug) puis publie les
+   tag, crée la release (wheels, sdist, APK signée) puis publie les
    images `ghcr.io/pobsteta/groma-server:AAAA.M.N` (et `AAAA.M`, `latest`) et
-   `groma-worker-gpu`. En cas d'échec : « Re-run failed jobs ».
+   `groma-worker-gpu`. En cas d'échec : « Re-run failed jobs » (ou relancer
+   le job en échec) ; les fichiers manquants rejoignent la release.
 3. PR de retour : `version.py set AAAA.M.N.9000`.
 
 Les PR sont fusionnées en *squash* : le titre de la PR devient le commit et
@@ -157,9 +158,10 @@ set -a; . ~/.config/groma/signature.env; set +a
 cd android && gradle :app:assembleRelease
 ```
 
-Une APK de debug (build local ou release 0.1.0) n'est pas signée avec la
-même clé : il faut la désinstaller une fois avant d'installer une APK de
-release.
+Sans la clé, la release ne reçoit aucune APK (le job `android` échoue). Une
+APK de debug (build local) n'est pas signée avec la même clé : Android refuse
+de la mettre à jour avec une APK de release. Dans ce cas, **rendre d'abord les
+données** de terrain : elles sont sur le téléphone.
 
 Dependabot propose chaque mois les mises à jour des actions, des
 dépendances Python et Gradle et de l'image de base Docker.

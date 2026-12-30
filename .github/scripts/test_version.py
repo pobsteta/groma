@@ -85,3 +85,13 @@ def test_diverging_copy_is_refused(tmp_path):
     path.write_text(path.read_text().replace("2030.1.1.9000", "2030.1.1"))
     with pytest.raises(ValueError, match="server/pyproject.toml"):
         v.check(tmp_path)
+
+
+def test_stable_below_the_greatest_tag_is_refused():
+    with pytest.raises(ValueError, match="v2027.1.1"):
+        decide("2026.12.3", "## 2026.12.3\n", ["v2026.12.2", "v2027.1.1"])
+
+
+def test_older_tag_on_same_commit_is_still_completed():
+    tags = ["v2026.12.2", "v2027.1.1"]
+    assert decide("2026.12.2", tags=tags, on_head=True).publish
