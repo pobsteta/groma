@@ -110,48 +110,38 @@ Configuration, GPU (COLMAP CUDA, VGGT, SAM 2) et stockage S3 :
 
 | Job | Vérifie |
 |---|---|
+| `version` | toutes les parties portent `VERSION`, journal à jour |
 | `python` | `pytest core server benchmark` sous Python 3.11 et 3.12 |
 | `kotlin` | `gradle :groma-core:test` |
 | `android-app` | `gradle :app:assembleDebug`, APK de debug en artefact |
 | `r` | numérotation R sur les cas communs et intégration avec `nemeton` |
 | `docker` | construction de l'image serveur |
 
-**Versions** : une seule version pour tout le dépôt, **calendaire `AAAA.M.N`**
-comme nemeton (tags `vAAAA.M.N`, par exemple `v2026.11.1`) : année et mois
-(sans zéro initial) du jour où la PR de publication est mise à jour, et `N`
-qui repart à 1 chaque mois. Jusqu'à 0.14.0, le versionnage était sémantique.
-La version est calculée par `.github/scripts/version_calendaire.py` à partir
-des tags ; [release-please](https://github.com/googleapis/release-please)
-tient la PR de publication et le journal des changements à partir des
-messages de commit ([Conventional Commits](https://www.conventionalcommits.org/fr/)) :
+**Versions**, comme nemeton : une seule pour tout le dépôt, `AAAA.M.N` (tags
+`vAAAA.M.N`), mois sans zéro, `N` repart à 1 chaque mois. La source unique est
+le fichier `VERSION`, recopié dans les deux `pyproject.toml`, les deux
+`__init__.py` et `android/app/build.gradle.kts` (la CI vérifie l'accord).
+Entre deux versions, il porte `AAAA.M.N.9000` (`N` = dernière publiée) et
+**une fusion ne publie rien**.
 
-* `feat: …`, `fix: …`, `perf: …`, `revert: …` et `feat!: …` (ou
-  `BREAKING CHANGE:`) ouvrent ou mettent à jour une PR de publication ;
-* `docs`, `refactor`, `test`, `build`, `ci`, `chore` ne déclenchent pas de
-  version à eux seuls.
+**Publication**, quand on la décide :
 
-Les PR sont fusionnées en *squash* : **le titre de la PR devient le commit**
-et doit donc suivre la convention (vérifié par `pr-title.yml`).
+1. PR : `python3 .github/scripts/version.py set AAAA.M.N`, plus l'entrée
+   `## AAAA.M.N` en tête de `CHANGELOG.md` (elle devient le texte de la release).
+2. La fusionner : après la CI verte, `.github/workflows/release.yml` pose le
+   tag, crée la release (wheels, sdist, APK signée ou de debug) puis publie les
+   images `ghcr.io/pobsteta/groma-server:AAAA.M.N` (et `AAAA.M`, `latest`) et
+   `groma-worker-gpu`. En cas d'échec : « Re-run failed jobs ».
+3. PR de retour : `version.py set AAAA.M.N.9000`.
 
-**Publication** (`.github/workflows/release.yml`) :
-
-1. À chaque push sur `main`, s'il y a de quoi publier depuis le dernier
-   tag, release-please ouvre ou met à jour la PR
-   « chore: publier la version AAAA.M.N ». Elle monte la version dans
-   `core/pyproject.toml`, `server/pyproject.toml`, les deux `__init__.py`
-   et `android/app/build.gradle.kts` (`versionCode` en est déduit), et
-   complète `CHANGELOG.md`.
-2. Fusionner cette PR crée le tag `vAAAA.M.N` et la release GitHub.
-3. Les tests sont rejoués sur le tag, puis sont attachés à la release :
-   wheels et sdist de `groma` et `groma-server`, image
-   `ghcr.io/pobsteta/groma-server:AAAA.M.N` (et `AAAA.M`, `latest`), APK Android
-   (signée si le keystore est configuré, sinon APK de debug).
+Les PR sont fusionnées en *squash* : le titre de la PR devient le commit et
+suit [Conventional Commits](https://www.conventionalcommits.org/fr/)
+(vérifié par `pr-title.yml`).
 
 Secrets facultatifs du dépôt :
 
 | Secret | Usage |
 |---|---|
-| `RELEASE_PLEASE_TOKEN` | PAT (`contents` + `pull-requests` en écriture) pour que la CI tourne aussi sur la PR de version |
 | `GROMA_KEYSTORE_BASE64`, `GROMA_KEYSTORE_PASSWORD`, `GROMA_KEY_ALIAS`, `GROMA_KEY_PASSWORD` | signature de l'APK de release |
 
 **Signature de l'APK.** Les quatre secrets `GROMA_KEY*` sont configurés

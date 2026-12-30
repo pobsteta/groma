@@ -5,16 +5,24 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
-  workflow_call:
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  # Sur main, un groupe par commit : GitHub annule aussi les runs en attente d'un même groupe,
+  # ce qui perdrait la publication d'une version stable (release.yml attend cette CI).
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
+  # Toutes les parties portent VERSION ; une version stable a son entrée en tête de CHANGELOG.md.
+  version:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 .github/scripts/version.py check
+
   python:
     name: python ${{ matrix.python }}
     runs-on: ubuntu-latest

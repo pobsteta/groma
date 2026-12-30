@@ -1,7 +1,7 @@
 name: pr-title
 
 # PRs are squash-merged: the PR title becomes the commit on main, so it must
-# follow Conventional Commits for release-please to compute the next version.
+# follow Conventional Commits (history and journal of versions).
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]

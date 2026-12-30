@@ -33,8 +33,18 @@ Inventaire forestier par vidéo (application Android Groma, paquet Python
 * Unités : mètres, diamètres en cm, azimuts en degrés ou grades selon la
   placette (calculs internes en degrés, nord géographique).
 * Conventional Commits (en français après le type : `feat(core): …`) ; ils
-  pilotent les versions (release-please). PR fusionnées en squash, titre
-  conforme. Ne jamais modifier les numéros de version à la main.
+  décrivent les changements. PR fusionnées en squash, titre conforme.
+
+## Versions (comme nemeton)
+
+* Numéro `AAAA.M.N` (mois sans zéro, `N` repart à 1 chaque mois). Source
+  unique : `VERSION` ; les autres parties en sont la copie, écrite par
+  `python3 .github/scripts/version.py set X` (jamais à la main).
+* Entre deux versions : `AAAA.M.N.9000` (`N` = dernière publiée, jamais
+  `.9001`). Une fusion ne publie alors rien.
+* Publier (seulement quand on le décide) : PR `set AAAA.M.N` + entrée
+  `## AAAA.M.N` en tête de `CHANGELOG.md` ; tag et release partent seuls
+  après une CI verte. Puis PR de retour : `set AAAA.M.N.9000`.
 
 ## Commandes
 
