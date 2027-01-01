@@ -38,7 +38,7 @@ dependencies {
     testImplementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     // SQLite JDBC driver: runs the GeoPackage write protocol against the
     // example GeoPackage built by GDAL, as the phone does with android.database.sqlite.
-    testImplementation("org.xerial:sqlite-jdbc:3.54.1.0")
+    testImplementation("org.xerial:sqlite-jdbc:3.55.0.0")
 }
 
 tasks.test {

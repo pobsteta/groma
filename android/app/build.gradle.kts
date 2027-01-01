@@ -72,7 +72,7 @@ android {
 
 dependencies {
     implementation(project(":groma-core"))
-    implementation("com.google.ar:core:1.57.0")                 // Apache-2.0 (client SDK)
+    implementation("com.google.ar:core:1.58.0")                 // Apache-2.0 (client SDK)
     implementation("org.opencv:opencv:5.1.0")                    // Apache-2.0, ArUco + blur
     implementation("androidx.appcompat:appcompat:1.8.0")
     implementation("androidx.activity:activity-ktx:1.13.0")
@@ -81,7 +81,7 @@ dependencies {
     implementation("androidx.documentfile:documentfile:1.1.0")
     implementation("org.osmdroid:osmdroid-android:6.1.20")       // Apache-2.0, map screen (IGN / OSM tiles)
     // Main screen in Compose + Material 3, same look as Marculus (Apache-2.0).
-    implementation(platform("androidx.compose:compose-bom:2026.11.01"))
+    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-core")
