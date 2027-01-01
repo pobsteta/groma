@@ -16,7 +16,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-geo = ["pyproj>=3.7.2", "rasterio>=1.4.4", "pyogrio>=0.13.0", "geopandas>=1.2.0"]
+geo = ["pyproj>=3.7.2", "rasterio>=1.4.4", "pyogrio>=0.13.0", "geopandas>=1.2.1"]
 dev = ["pytest>=9.2.0", "groma[geo]"]
 
 [project.scripts]
